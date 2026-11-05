@@ -394,6 +394,14 @@ def test_metrics_on_good_roster():
     assert metrics.weekend_spread == 0  # Monday and Tuesday only
 
 
+def test_spread_by_station_compares_within_home_station():
+    metrics = check(_scenario(), Roster(assignments=_good())).metrics
+    # Station A: c2 and f2 work 2 nights, the others 0. Station B: only m1.
+    assert metrics.night_spread_by_station == {"A": 2, "B": 0}
+    # Station A: c3, f3 and m2 have no shifts at all.
+    assert metrics.total_spread_by_station == {"A": 2, "B": 0}
+
+
 def test_weekend_shifts_counted_by_start_date():
     # D1 + 5 is Saturday, + 6 is Sunday.
     metrics = check(

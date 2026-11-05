@@ -76,6 +76,9 @@ class Metrics(_Model):
     total_spread: int
     night_spread: int
     weekend_spread: int
+    total_spread_by_station: dict[str, int]
+    night_spread_by_station: dict[str, int]
+    weekend_spread_by_station: dict[str, int]
 
 
 class CheckResult(_Model):
@@ -299,6 +302,16 @@ def _spread(counts: dict[str, int]) -> int:
     return max(counts.values()) - min(counts.values()) if counts else 0
 
 
+def _spread_by_station(scenario: Scenario, counts: dict[str, int]) -> dict[str, int]:
+    return {
+        station.id: _spread(
+            {e.id: counts[e.id] for e in scenario.employees
+             if e.home_station == station.id}
+        )
+        for station in scenario.stations
+    }
+
+
 def check(scenario: Scenario, roster: Roster) -> CheckResult:
     """Validate a roster. `ok` depends only on violations, never on review flags."""
     seats = _seat_lookup(scenario)
@@ -365,5 +378,8 @@ def check(scenario: Scenario, roster: Roster) -> CheckResult:
             total_spread=_spread(total),
             night_spread=_spread(nights),
             weekend_spread=_spread(weekends),
+            total_spread_by_station=_spread_by_station(scenario, total),
+            night_spread_by_station=_spread_by_station(scenario, nights),
+            weekend_spread_by_station=_spread_by_station(scenario, weekends),
         ),
     )

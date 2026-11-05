@@ -16,14 +16,16 @@ A small but working fire-station scheduling system. An LLM turns natural-languag
 8. Eventual platform: Vercel + Supabase + Python service, free tiers. Row-level security, roster state `draft -> pending_approval -> published`, DB trigger rejecting publish when checker finds violations. `system_settings.mode = ai | manual` is the rollback switch.
 
 ## Scenario and data
-- 3 stations, about 25 employees.
+- 3 stations, 25 employees, weekly hour cap 60 h (at most 5 shifts). Chosen because a full Engine + Ambulance at every station needs 252 person-shifts/week and 25 people at 48 h supply only 100.
 - Certifications: Captain, Driver/Operator, Firefighter, EMT, Paramedic (one person may hold several).
 - Shifts: 12 h (day 07:00-19:00, night 19:00-07:00), roster covers 4 weeks.
-- Unit requirements (illustrative, tune when generating data):
-  - Engine: 4 = 1 Captain + 1 Driver/Operator + 2 Firefighters
-  - Ambulance: 2 = 1 Paramedic + (1 EMT or Paramedic)
+- Units (98 person-shifts/week against a capacity of 125, about 78% utilization):
+  - Station A: Engine, day + night. 4 = 1 Captain + 1 Driver/Operator + 2 Firefighters
+  - Station B: Ambulance, day + night. 2 = 1 Paramedic + (1 EMT or Paramedic)
+  - Station C: Ambulance, day only. 2 = 1 Paramedic + (1 EMT or Paramedic)
 - Hard constraints: min staffing and certification match per unit per shift, approved leave, weekly hour cap, minimum rest between shifts.
-- Soft goals: night/weekend fairness, personal preferences.
+- Soft goals: fewest cross-station assignments, then night/weekend fairness within each home station, then personal preferences.
+- Assumptions, not yet confirmed with the teammate: minimum rest 12 h; weeks are fixed 7-day blocks from the roster start, with a shift's hours counted in the week it starts; weekend means shifts starting Sat/Sun; leave covers whole calendar dates, so the night shift running into a leave date conflicts; pending leave is not a hard constraint; cross-station assignments are allowed but flagged for human approval.
 - Data must include hard cases: conflicting leave, thin-coverage weeks, rare certification combinations.
 - Roles: employee, station supervisor, cross-station approver, administrator.
 - Rules are modeled on public examples (OR-Tools shift scheduling, INRC). This is an assumption not yet confirmed with the teammate.
