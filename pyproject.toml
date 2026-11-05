@@ -1,0 +1,22 @@
+[project]
+name = "fire-station-scheduling"
+version = "0.1.0"
+description = "Fire-station scheduling core: synthetic data, CP-SAT solver, deterministic checker."
+requires-python = ">=3.11"
+dependencies = [
+    "ortools>=9.12",
+    "pydantic>=2",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["core"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
