@@ -47,6 +47,7 @@ core/            # standalone package, no UI dependency
   parser.py      # LLM: NL -> ConstraintSpec (structured output, whitelist, validation)
   explain.py     # LLM: grounded explanations from checker/solver output
   tools.py       # fixed tool list for the agent (no publish tool)
+  cli.py         # python -m core.cli generate / solve / check (JSON in, JSON out)
 eval/            # baseline, injection tests, metrics; calls core directly
 tests/
 data/            # generated synthetic data (gitignored if large)
