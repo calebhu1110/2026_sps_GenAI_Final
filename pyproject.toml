@@ -4,8 +4,11 @@ version = "0.1.0"
 description = "Fire-station scheduling core: synthetic data, CP-SAT solver, deterministic checker."
 requires-python = ">=3.11"
 dependencies = [
+    "google-genai>=3,<4",
+    "groq>=1,<2",
     "ortools>=9.12",
     "pydantic>=2",
+    "python-dotenv>=1.2.4",
 ]
 
 [dependency-groups]
@@ -20,3 +23,5 @@ packages = ["core"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "-m 'not live'"
+markers = ["live: calls a real LLM API; needs a key and uses free-tier quota"]

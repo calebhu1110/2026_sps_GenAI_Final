@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import datetime as dt
 from enum import StrEnum
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 
 class Cert(StrEnum):
@@ -234,3 +234,59 @@ class Roster(_Model):
 
     status: Literal["draft"] = "draft"
     assignments: list[Assignment] = []
+
+
+# The whitelist of constraints a natural-language request can become. Every type
+# tightens the schedule or states a preference; none can relax a hard rule.
+
+KNOWN_UNIT_IDS = ("A-ENGINE", "B-AMBULANCE", "C-AMBULANCE")
+
+# How the request refers to someone, not an employee id. Resolving it against
+# the staff list is deterministic work done outside the LLM.
+EmployeeRef = Annotated[
+    str, StringConstraints(pattern=r"^\w[\w .'-]*$", max_length=60)
+]
+
+
+class _DateRangeConstraint(_Model):
+    employee_ref: EmployeeRef
+    start_date: dt.date
+    end_date: dt.date
+
+    @model_validator(mode="after")
+    def _dates_ordered(self) -> _DateRangeConstraint:
+        if self.end_date < self.start_date:
+            raise ValueError("end_date is before start_date")
+        return self
+
+
+class EmployeeUnavailable(_DateRangeConstraint):
+    type: Literal["employee_unavailable"]
+    shift_type: ShiftType | None
+
+
+class ShiftPreference(_DateRangeConstraint):
+    type: Literal["shift_preference"]
+    shift_type: ShiftType
+    kind: PreferenceKind
+    weight: int = Field(ge=1, le=3)
+
+
+class PinAssignment(_Model):
+    type: Literal["pin_assignment"]
+    employee_ref: EmployeeRef
+    date: dt.date
+    shift_type: ShiftType
+    unit_id: Literal["A-ENGINE", "B-AMBULANCE", "C-AMBULANCE"]
+
+
+class MaxNightShifts(_Model):
+    type: Literal["max_night_shifts"]
+    employee_ref: EmployeeRef
+    max_per_week: int = Field(ge=0, le=5)
+
+
+ConstraintSpec = Annotated[
+    EmployeeUnavailable | ShiftPreference | PinAssignment | MaxNightShifts,
+    Field(discriminator="type"),
+]

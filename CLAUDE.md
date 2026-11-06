@@ -44,6 +44,7 @@ core/            # standalone package, no UI dependency
   datagen.py     # synthetic data generator (seeded)
   solver.py      # OR-Tools CP-SAT
   checker.py     # deterministic rule checker (certs, rest, hours, coverage)
+  llm.py         # LLM backends behind one interface: Gemini (default), Groq, mock
   parser.py      # LLM: NL -> ConstraintSpec (structured output, whitelist, validation)
   explain.py     # LLM: grounded explanations from checker/solver output
   tools.py       # fixed tool list for the agent (no publish tool)
@@ -66,5 +67,7 @@ Do NOT start the Vercel/Supabase web platform until steps 1-6 work end to end.
 
 ## Working rules
 - Keep API keys in `.env`, never commit them. Check current free-tier limits before relying on them.
+- Only synthetic names and data may be sent to an LLM. The Gemini free tier's terms allow human review and product use of inputs, and say not to submit personal or sensitive information. Using real employee data would require a paid tier or a provider with suitable terms.
+- `parser.py` receives only the user's sentence, never scenario or employee data. Its whitelist is `employee_unavailable`, `shift_preference`, `pin_assignment`, `max_night_shifts`; none can relax a rule. Relative dates return `needs_clarification`. Applying a `ConstraintSpec` to the solver, resolving `employee_ref` and the supervisor confirmation flow are not built yet.
 - Python 3.11+, type hints, pytest.
 - Anything marked "assumption" above should be flagged to the user, not silently decided.
