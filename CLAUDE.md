@@ -12,8 +12,32 @@ A small but working fire-station scheduling system. An LLM turns natural-languag
 4. The LLM never: builds rosters, decides certification eligibility, decides who can see what, approves or publishes anything. There is NO publish tool.
 5. Python core is a standalone package (JSON in, JSON out), independent of any UI. Evaluation scripts call the core directly.
 6. All data is synthetic, produced by our own script.
-7. Fine-tuning is optional, decided after baseline results (gate around Nov 23).
-8. Eventual platform: Vercel + Supabase + Python service, free tiers. Row-level security, roster state `draft -> pending_approval -> published`, DB trigger rejecting publish when checker finds violations. `system_settings.mode = ai | manual` is the rollback switch.
+7. Fine-tuning a small model as the parser (NL -> constraint JSON) is a formal project item. The Nov 23 decision gate stays: finish the baseline run before starting. If few-shot accuracy is already high, argue the value of fine-tuning as "smaller, faster, more stable output format, no data leaving the premises".
+8. The frontend and database may be deployed on Vercel and Supabase free tiers as a simulation environment that holds only synthetic data. The deployment target is the company's internal servers, so every LLM that handles employee data must be a self-hosted local model. Employee data must not be sent to third-party APIs.
+
+## LLM backend and parser rules
+- `parser` and `explain` must both have a local backend that uses an OpenAI-compatible endpoint (such as Ollama), with the endpoint URL set in a config file.
+- Gemini and Groq are used only during development, only with synthetic data, and as baseline comparisons.
+- `parser` also has a mock backend, so tests do not depend on the network.
+- The parser's constraint schema must suit fine-tuning: few fields and short enum values for types. It accepts only whitelisted types. Anything outside the whitelist is an error and is never silently ignored or corrected.
+- Training and test data must be separate. The test set must include sentence patterns and colloquial rewrites that never appear in training. Training data is generated backward from `datagen` and the schema, and its gold answers are produced by code.
+- `parser` receives only the user's one-sentence request, never private fields such as leave notes.
+- Evaluation also compares Gemini few-shot, the local small model without fine-tuning, and the fine-tuned local small model on accuracy, latency and format stability. It also includes a test that no outbound connection occurs while running in local mode.
+
+## User flow
+User request in English -> permission layer -> parser -> schema validation -> supervisor confirms the parsed result in plain language (no JSON shown, editable) -> solver builds a draft -> checker validates -> supervisor approves -> approver batch-approves cross-station assignments -> publish (a database trigger blocks rosters with violations).
+
+Roles and entry points:
+- Supervisors and approvers: make scheduling requests in natural language.
+- Employees: request leave through a form. The natural-language entry point only lets them look up their own roster and returns only their own data.
+- Administrators: change rule settings without going through the agent.
+
+Other rules:
+- When no roster exists, the LLM may only propose adjustments. Each proposal must become new constraint JSON and go through supervisor confirmation again before reaching the solver. The agent can never relax a hard constraint; only an administrator can change rule settings.
+- Rejected cross-station assignments and returned drafts must include a reason, and the next solve must use those reasons (for example, by excluding that person).
+- Publishing allows no violation exceptions. This limit is deliberate and the report must state it explicitly.
+- Manual mode (after rollback): AI features are hidden, supervisors build rosters by hand, and the checker still flags violations in real time.
+- The audit log keeps the difference between the draft and the final version, which is used to compute the human-correction rate.
 
 ## Scenario and data
 - 3 stations, 25 employees, weekly hour cap 60 h (at most 5 shifts). Chosen because a full Engine + Ambulance at every station needs 252 person-shifts/week and 25 people at 48 h supply only 100.
@@ -71,3 +95,7 @@ Do NOT start the Vercel/Supabase web platform until steps 1-6 work end to end.
 - `parser.py` receives only the user's sentence, never scenario or employee data. Its whitelist is `employee_unavailable`, `shift_preference`, `pin_assignment`, `max_night_shifts`; none can relax a rule. Relative dates return `needs_clarification`. Applying a `ConstraintSpec` to the solver, resolving `employee_ref` and the supervisor confirmation flow are not built yet.
 - Python 3.11+, type hints, pytest.
 - Anything marked "assumption" above should be flagged to the user, not silently decided.
+
+## TODO (not yet implemented)
+- Solver supports partial re-solving: freeze published shifts and re-solve only the affected slots (for cases such as ad-hoc leave or one person missing from a shift).
+- Confirm the data model can store the difference between the draft and the final version.
