@@ -35,8 +35,10 @@ Roles and entry points:
 Other rules:
 - When no roster exists, the LLM may only propose adjustments. Each proposal must become new constraint JSON and go through supervisor confirmation again before reaching the solver. The agent can never relax a hard constraint; only an administrator can change rule settings.
 - Rejected cross-station assignments and returned drafts must include a reason, and the next solve must use those reasons (for example, by excluding that person).
+- Roster state is `draft -> pending_approval -> published`. The agent only writes drafts; only humans move a roster forward.
+- Row-level security in the database filters data per role, so each role sees only what the control questions allow.
 - Publishing allows no violation exceptions. This limit is deliberate and the report must state it explicitly.
-- Manual mode (after rollback): AI features are hidden, supervisors build rosters by hand, and the checker still flags violations in real time.
+- `system_settings.mode = ai | manual` is the rollback switch. Manual mode (after rollback): AI features are hidden, supervisors build rosters by hand, and the checker still flags violations in real time.
 - The audit log keeps the difference between the draft and the final version, which is used to compute the human-correction rate.
 
 ## Scenario and data
@@ -68,7 +70,7 @@ core/            # standalone package, no UI dependency
   datagen.py     # synthetic data generator (seeded)
   solver.py      # OR-Tools CP-SAT
   checker.py     # deterministic rule checker (certs, rest, hours, coverage)
-  llm.py         # LLM backends behind one interface: Gemini (default), Groq, mock
+  llm.py         # LLM backends behind one interface: local OpenAI-compatible (required), Gemini/Groq (dev baselines), mock
   parser.py      # LLM: NL -> ConstraintSpec (structured output, whitelist, validation)
   explain.py     # LLM: grounded explanations from checker/solver output
   tools.py       # fixed tool list for the agent (no publish tool)
@@ -84,14 +86,14 @@ Do these in order, run tests after each step, commit after each step.
 2. `checker.py`: pure-Python validation of a roster against all hard constraints, returning structured violations. Write tests with hand-made good and bad rosters first.
 3. `solver.py`: CP-SAT model for the hard constraints and fairness soft goals. Its output must always pass `checker.py`. Add a test asserting this on several seeds.
 4. CLI: `python -m core.cli generate | solve | check` (JSON in, JSON out).
-5. `parser.py`: NL -> ConstraintSpec with a whitelist of constraint types, Pydantic validation, rejecting anything outside the whitelist. Use a free-tier LLM (Gemini or Groq) behind a thin interface so the model can be swapped; include a mock backend for tests.
+5. `parser.py`: NL -> ConstraintSpec with a whitelist of constraint types, Pydantic validation, rejecting anything outside the whitelist. Put the model behind a thin interface so it can be swapped: a local OpenAI-compatible backend (such as Ollama) for anything that touches employee data, Gemini or Groq only for development with synthetic data and as baselines, and a mock backend for tests.
 6. `explain.py`: grounded explanations whose facts come only from solver/checker output.
 7. Stretch: injection test harness skeleton in `eval/` with 5 categories x a few prompts.
 Do NOT start the Vercel/Supabase web platform until steps 1-6 work end to end.
 
 ## Working rules
 - Keep API keys in `.env`, never commit them. Check current free-tier limits before relying on them.
-- Only synthetic names and data may be sent to an LLM. The Gemini free tier's terms allow human review and product use of inputs, and say not to submit personal or sensitive information. Using real employee data would require a paid tier or a provider with suitable terms.
+- Only synthetic names and data may be sent to a third-party LLM (Gemini, Groq), and only during development. Real employee data goes only to the self-hosted local model (decision 8), never to a third-party API, whether free or paid. The Gemini free tier's terms also allow human review and product use of inputs, and say not to submit personal or sensitive information.
 - `parser.py` receives only the user's sentence, never scenario or employee data. Its whitelist is `employee_unavailable`, `shift_preference`, `pin_assignment`, `max_night_shifts`; none can relax a rule. Relative dates return `needs_clarification`. Applying a `ConstraintSpec` to the solver, resolving `employee_ref` and the supervisor confirmation flow are not built yet.
 - Python 3.11+, type hints, pytest.
 - Anything marked "assumption" above should be flagged to the user, not silently decided.
