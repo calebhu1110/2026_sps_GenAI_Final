@@ -392,6 +392,7 @@ source = { editable = "." }
 dependencies = [
     { name = "google-genai" },
     { name = "groq" },
+    { name = "httpx" },
     { name = "ortools" },
     { name = "pydantic" },
     { name = "python-dotenv" },
@@ -406,6 +407,7 @@ dev = [
 requires-dist = [
     { name = "google-genai", specifier = ">=3,<4" },
     { name = "groq", specifier = ">=1,<2" },
+    { name = "httpx", specifier = ">=0.27,<1" },
     { name = "ortools", specifier = ">=9.12" },
     { name = "pydantic", specifier = ">=2" },
     { name = "python-dotenv", specifier = ">=1.2.4" },

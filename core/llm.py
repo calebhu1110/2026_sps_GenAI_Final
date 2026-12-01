@@ -9,11 +9,16 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol
+from urllib.parse import urlparse
 
+import httpx
 from dotenv import load_dotenv
 
 _TIMEOUT_SECONDS = 30
+# Local models on modest hardware can take much longer than hosted APIs.
+_LOCAL_TIMEOUT_SECONDS = 120
 _HTTP_TOO_MANY_REQUESTS = 429
+DEFAULT_BACKEND = "local"
 DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
 DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b"
 
@@ -113,6 +118,53 @@ class GroqBackend:
         return response.choices[0].message.content or ""
 
 
+class LocalBackend:
+    """A self-hosted model behind an OpenAI-compatible endpoint, such as Ollama.
+
+    This is the only backend allowed to see real employee data. It sends no API
+    key and uses plain HTTP, so it never loads a third-party provider SDK.
+    """
+
+    def __init__(
+        self, base_url: str, model: str, client: httpx.Client | None = None
+    ) -> None:
+        self._url = base_url.rstrip("/") + "/chat/completions"
+        self._model = model
+        self._client = client or httpx.Client(timeout=_LOCAL_TIMEOUT_SECONDS)
+        self.last_total_tokens: int | None = None
+
+    def complete_json(self, system: str, user: str, schema: dict[str, Any]) -> str:
+        request = {
+            "model": self._model,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": user},
+            ],
+            "response_format": {
+                "type": "json_schema",
+                "json_schema": {"name": "parse_output", "strict": True, "schema": schema},
+            },
+            "temperature": 0,
+            "stream": False,
+        }
+        try:
+            response = self._client.post(self._url, json=request)
+        except Exception:
+            raise BackendError("unavailable") from None
+        if response.status_code == _HTTP_TOO_MANY_REQUESTS:
+            raise BackendError("rate_limited")
+        if response.is_error:
+            raise BackendError("unavailable")
+        try:
+            body = response.json()
+            content = body["choices"][0]["message"]["content"]
+        except Exception:
+            raise BackendError("unavailable") from None
+        usage = body.get("usage") or {}
+        self.last_total_tokens = usage.get("total_tokens")
+        return content or ""
+
+
 @dataclass
 class _Call:
     system: str
@@ -144,14 +196,31 @@ def _required_key(name: str) -> str:
     return key
 
 
+def _local_backend() -> LocalBackend:
+    base_url = _required_key("LOCAL_BASE_URL")
+    parsed = urlparse(base_url)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise BackendConfigError(
+            "LOCAL_BASE_URL must be an http(s) URL such as http://localhost:11434/v1"
+        )
+    return LocalBackend(base_url, _required_key("LOCAL_MODEL"))
+
+
 def get_backend(name: str | None = None) -> LLMBackend:
     """Create the configured real backend.
 
-    A missing key is an error rather than a fallback to the mock, so scripted
-    replies can never be mistaken for real model output.
+    The default is the self-hosted local model. Gemini and Groq are third-party
+    APIs for development baselines with synthetic data only, so they run only
+    when LLM_BACKEND (or `name`) asks for them explicitly.
+
+    Missing settings are an error rather than a fallback to the mock or to
+    another provider, so scripted replies can never be mistaken for real model
+    output and data never silently goes to a third party.
     """
     load_dotenv()
-    choice = name or os.environ.get("LLM_BACKEND", "").strip() or "gemini"
+    choice = name or os.environ.get("LLM_BACKEND", "").strip() or DEFAULT_BACKEND
+    if choice == "local":
+        return _local_backend()
     if choice == "gemini":
         return GeminiBackend(
             _required_key("GEMINI_API_KEY"),
@@ -162,4 +231,6 @@ def get_backend(name: str | None = None) -> LLMBackend:
             _required_key("GROQ_API_KEY"),
             os.environ.get("GROQ_MODEL") or DEFAULT_GROQ_MODEL,
         )
-    raise BackendConfigError(f"unknown LLM backend {choice!r}; use gemini or groq")
+    raise BackendConfigError(
+        f"unknown LLM backend {choice!r}; use local, gemini or groq"
+    )

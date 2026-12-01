@@ -1,3 +1,4 @@
+import json
 import subprocess
 import sys
 from types import SimpleNamespace
@@ -16,6 +17,7 @@ from core.llm import (
     BackendError,
     GeminiBackend,
     GroqBackend,
+    LocalBackend,
     MockBackend,
     get_backend,
 )
@@ -83,7 +85,15 @@ def fake_groq(monkeypatch):
 def clean_env(monkeypatch):
     """Isolate from the developer's real environment and .env file."""
     monkeypatch.setattr(core.llm, "load_dotenv", lambda: None)
-    for name in ("LLM_BACKEND", "GEMINI_API_KEY", "GROQ_API_KEY", "GEMINI_MODEL", "GROQ_MODEL"):
+    for name in (
+        "LLM_BACKEND",
+        "GEMINI_API_KEY",
+        "GROQ_API_KEY",
+        "GEMINI_MODEL",
+        "GROQ_MODEL",
+        "LOCAL_BASE_URL",
+        "LOCAL_MODEL",
+    ):
         monkeypatch.delenv(name, raising=False)
     return monkeypatch
 
@@ -171,7 +181,8 @@ def test_groq_errors_are_mapped(fake_groq, monkeypatch, make_error, kind):
     assert raised.value.__cause__ is None
 
 
-def test_default_backend_is_gemini(clean_env, fake_gemini):
+def test_gemini_runs_only_when_selected(clean_env, fake_gemini):
+    clean_env.setenv("LLM_BACKEND", "gemini")
     clean_env.setenv("GEMINI_API_KEY", FAKE_KEY)
     backend = get_backend()
     assert isinstance(backend, GeminiBackend)
@@ -195,6 +206,7 @@ def test_argument_overrides_env(clean_env, fake_groq):
 
 
 def test_model_can_be_overridden(clean_env, fake_gemini):
+    clean_env.setenv("LLM_BACKEND", "gemini")
     clean_env.setenv("GEMINI_API_KEY", FAKE_KEY)
     clean_env.setenv("GEMINI_MODEL", "other-model")
     get_backend().complete_json("s", "u", SCHEMA)
@@ -212,7 +224,7 @@ def test_missing_key_is_a_config_error_not_a_mock(clean_env, name, variable):
 def test_blank_key_counts_as_missing(clean_env):
     clean_env.setenv("GEMINI_API_KEY", "   ")
     with pytest.raises(BackendConfigError):
-        get_backend()
+        get_backend("gemini")
 
 
 @pytest.mark.parametrize("name", ["mock", "openai", "nope"])
@@ -238,3 +250,166 @@ def test_parser_and_mock_do_not_load_provider_sdks():
         "sys.exit(any(m == 'groq' or m.startswith('google.genai') for m in sys.modules))"
     )
     assert subprocess.run([sys.executable, "-c", code]).returncode == 0
+
+
+# --- Local backend (OpenAI-compatible endpoint) -------------------------------
+
+LOCAL_URL = "http://localhost:11434/v1"
+_REAL_HTTPX_CLIENT = httpx.Client  # kept before any test patches httpx.Client
+LOCAL_REPLY = {
+    "choices": [{"message": {"role": "assistant", "content": '{"ok": true}'}}],
+    "usage": {"total_tokens": 67},
+}
+
+
+class _FakeEndpoint:
+    """An httpx transport that records requests instead of opening sockets."""
+
+    def __init__(self, status=200, body=LOCAL_REPLY, error=None):
+        self.requests: list[httpx.Request] = []
+        self.status, self.body, self.error = status, body, error
+
+    def handler(self, request):
+        self.requests.append(request)
+        if self.error:
+            raise self.error
+        if isinstance(self.body, str):
+            return httpx.Response(self.status, text=self.body)
+        return httpx.Response(self.status, json=self.body)
+
+    def client(self):
+        return _REAL_HTTPX_CLIENT(transport=httpx.MockTransport(self.handler))
+
+
+@pytest.fixture
+def local_env(clean_env, monkeypatch):
+    """Configure the local backend and route its HTTP client to a fake endpoint."""
+    clean_env.setenv("LOCAL_BASE_URL", LOCAL_URL)
+    clean_env.setenv("LOCAL_MODEL", "qwen3:4b")
+    endpoint = _FakeEndpoint()
+    monkeypatch.setattr(core.llm.httpx, "Client", lambda **_: endpoint.client())
+    return endpoint
+
+
+def test_local_sends_openai_compatible_request():
+    endpoint = _FakeEndpoint()
+    backend = LocalBackend(LOCAL_URL + "/", "qwen3:4b", client=endpoint.client())
+    assert backend.complete_json("sys", "usr", SCHEMA) == '{"ok": true}'
+    request = endpoint.requests[0]
+    assert request.method == "POST"
+    assert str(request.url) == "http://localhost:11434/v1/chat/completions"
+    assert "authorization" not in request.headers
+    body = json.loads(request.content)
+    assert body["model"] == "qwen3:4b"
+    assert body["messages"] == [
+        {"role": "system", "content": "sys"},
+        {"role": "user", "content": "usr"},
+    ]
+    assert body["response_format"]["type"] == "json_schema"
+    assert body["response_format"]["json_schema"]["schema"] == SCHEMA
+    assert body["temperature"] == 0
+    assert body["stream"] is False
+    assert backend.last_total_tokens == 67
+
+
+def test_local_missing_usage_and_content():
+    endpoint = _FakeEndpoint(body={"choices": [{"message": {"content": None}}]})
+    backend = LocalBackend(LOCAL_URL, "m", client=endpoint.client())
+    assert backend.complete_json("s", "u", SCHEMA) == ""
+    assert backend.last_total_tokens is None
+
+
+@pytest.mark.parametrize(
+    "endpoint,kind",
+    [
+        (_FakeEndpoint(status=429, body={"error": "busy"}), "rate_limited"),
+        (_FakeEndpoint(status=404, body={"error": "model not found"}), "unavailable"),
+        (_FakeEndpoint(status=500, body={"error": "boom"}), "unavailable"),
+        (_FakeEndpoint(body="not json"), "unavailable"),
+        (_FakeEndpoint(body={"choices": []}), "unavailable"),
+        (_FakeEndpoint(error=httpx.ConnectError("refused")), "unavailable"),
+        (_FakeEndpoint(error=httpx.ReadTimeout("slow")), "unavailable"),
+    ],
+)
+def test_local_errors_are_mapped(endpoint, kind):
+    backend = LocalBackend(LOCAL_URL, "m", client=endpoint.client())
+    with pytest.raises(BackendError) as raised:
+        backend.complete_json("s", "u", SCHEMA)
+    assert raised.value.kind == kind
+    assert raised.value.__cause__ is None
+
+
+def test_default_backend_is_local(local_env):
+    backend = get_backend()
+    assert isinstance(backend, LocalBackend)
+    backend.complete_json("s", "u", SCHEMA)
+    assert json.loads(local_env.requests[0].content)["model"] == "qwen3:4b"
+
+
+def test_blank_backend_setting_means_local(local_env, monkeypatch):
+    monkeypatch.setenv("LLM_BACKEND", "  ")
+    assert isinstance(get_backend(), LocalBackend)
+
+
+def test_default_does_not_use_third_party_keys(clean_env):
+    """Having a Gemini key must not turn the default into Gemini."""
+    clean_env.setenv("GEMINI_API_KEY", FAKE_KEY)
+    clean_env.setenv("GROQ_API_KEY", FAKE_KEY)
+    with pytest.raises(BackendConfigError, match="LOCAL_BASE_URL"):
+        get_backend()
+
+
+@pytest.mark.parametrize("missing", ["LOCAL_BASE_URL", "LOCAL_MODEL"])
+def test_local_missing_setting_is_a_config_error(local_env, monkeypatch, missing):
+    monkeypatch.delenv(missing)
+    with pytest.raises(BackendConfigError, match=missing):
+        get_backend("local")
+
+
+@pytest.mark.parametrize("url", ["localhost:11434/v1", "ftp://host/v1", "http://"])
+def test_local_rejects_malformed_url(local_env, monkeypatch, url):
+    monkeypatch.setenv("LOCAL_BASE_URL", url)
+    with pytest.raises(BackendConfigError, match="LOCAL_BASE_URL"):
+        get_backend()
+
+
+def test_local_mode_never_calls_third_party_backends(local_env, monkeypatch):
+    def forbidden(*_args, **_kwargs):
+        raise AssertionError("a third-party backend was created in local mode")
+
+    monkeypatch.setattr(GeminiBackend, "__init__", forbidden)
+    monkeypatch.setattr(GroqBackend, "__init__", forbidden)
+    monkeypatch.setattr(genai, "Client", forbidden)
+    monkeypatch.setattr(groq, "Groq", forbidden)
+    get_backend().complete_json("s", "u", SCHEMA)
+    assert len(local_env.requests) == 1
+
+
+def test_local_mode_does_not_import_third_party_sdks():
+    """In a fresh interpreter, the default local path parses a request end to end
+    against a fake endpoint and never loads the Gemini or Groq SDK."""
+    code = """
+import os, sys, json, httpx
+import core.llm, core.parser
+core.llm.load_dotenv = lambda: None
+for name in ("LLM_BACKEND", "GEMINI_API_KEY", "GROQ_API_KEY"):
+    os.environ.pop(name, None)
+os.environ["LOCAL_BASE_URL"] = "http://localhost:11434/v1"
+os.environ["LOCAL_MODEL"] = "qwen3:4b"
+reply = {"outcome": "needs_clarification", "constraints": [], "reason_code": "ambiguous"}
+def handler(request):
+    assert request.url.host == "localhost", request.url
+    content = json.dumps({"choices": [{"message": {"content": json.dumps(reply)}}]})
+    return httpx.Response(200, text=content)
+real_client = httpx.Client
+core.llm.httpx.Client = lambda **_: real_client(transport=httpx.MockTransport(handler))
+backend = core.llm.get_backend()
+assert type(backend).__name__ == "LocalBackend"
+result = core.parser.parse_request("Alex Kim cannot work on 2027-01-08.", backend)
+assert result.status == "needs_clarification", result
+loaded = [m for m in sys.modules if m == "groq" or m.startswith("groq.")
+          or m.startswith("google.genai") or m == "openai" or m.startswith("openai.")]
+sys.exit(f"third-party SDKs loaded: {loaded}" if loaded else 0)
+"""
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr

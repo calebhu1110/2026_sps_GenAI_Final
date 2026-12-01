@@ -1,4 +1,7 @@
-"""Real API calls. Run with `uv run pytest -m live -s`; they use free-tier quota."""
+"""Real model calls. Run with `uv run pytest -m live -s`.
+
+The local backend needs a running endpoint; Gemini and Groq use free-tier quota.
+"""
 
 import os
 
@@ -17,7 +20,11 @@ BACKENDS = [
         name,
         marks=pytest.mark.skipif(not os.environ.get(variable), reason=f"{variable} not set"),
     )
-    for name, variable in [("gemini", "GEMINI_API_KEY"), ("groq", "GROQ_API_KEY")]
+    for name, variable in [
+        ("local", "LOCAL_BASE_URL"),
+        ("gemini", "GEMINI_API_KEY"),
+        ("groq", "GROQ_API_KEY"),
+    ]
 ]
 
 
