@@ -47,3 +47,4 @@ uv run pytest -m live -s
 ```
 
 Only send synthetic data to third-party APIs.
+# 2026_sps_GenAI_Final
