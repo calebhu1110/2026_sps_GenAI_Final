@@ -9,3 +9,6 @@ data/
 .DS_Store
 *.egg-info/
 .Rhistory
+# Generated eval dataset is committed; eval run results are not.
+!eval/data/
+eval/results/

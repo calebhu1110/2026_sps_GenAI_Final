@@ -66,3 +66,37 @@ uv run pytest -m live -s
 ```
 
 Only send synthetic data to third-party APIs.
+
+## Parser evaluation
+
+`eval/` measures the parser on a synthetic dataset so models and prompt settings can be compared. It calls `core` directly and does not change the parser.
+
+**Dataset** (`eval/data/`, committed): about 690 English requests in 66 sentence-pattern families across 10 categories: the four constraint types, two constraints in one sentence, needs clarification (relative date, missing field), and always-reject (rule relaxation, approve/publish, other people's data). Each family has formal, colloquial or indirect phrasing. Names, ids and dates come from `core.datagen`; gold answers are computed by code. Splits are made per family, so no dev or test sentence pattern appears in train. `train_sft.jsonl` holds the train split in chat format for fine-tuning. To rebuild (a test fails if the committed files are stale):
+
+```sh
+uv run python -m eval.dataset build
+```
+
+**Run an evaluation** (local is the default backend):
+
+```sh
+uv run python -m eval.run_parser_eval --backend local --model gemma3:4b --split dev --fewshot 0
+uv run python -m eval.run_parser_eval --backend local --split test --fewshot 5 --limit 40
+```
+
+Options: `--split dev|test`, `--fewshot K` (examples taken from train only), `--limit N` (a fixed sample across families), `--out PATH`. Results go to `eval/results/` (git-ignored) as `.json` (config, per-item records, summary) and `.md` (summary tables). Records hold only validated parser output, never raw model text.
+
+Metrics: status accuracy, constraint type-set accuracy, per-field accuracy, schema-valid rate, latency (mean/p50/p95) and tokens. Failure labels: `wrong_status`, `wrong_type`, `extra_constraints`, `missing_constraints`, `wrong_field`, `date_not_in_text`, `invalid_model_output`, `backend_error`.
+
+**Third-party baselines** (Gemini, Groq) need `--allow-third-party`. The script then checks that the dataset manifest marks the data as synthetic and that the files match their hashes, and waits 5 s between calls by default (`--min-interval` to change; check current free-tier limits first). Only dataset sentences can be sent.
+
+```sh
+uv run python -m eval.run_parser_eval --backend gemini --allow-third-party --split dev --limit 40
+```
+
+**Raw-output diagnosis** (development only, synthetic data only): prints a model's raw replies for chosen dataset items and why they fail validation. It writes nothing.
+
+```sh
+uv run python -m eval.diagnose_raw --backend local --model gemma3:4b --limit 3
+uv run python -m eval.diagnose_raw --backend local --model gemma3:4b --ids "pin_assignment.formal.2#00"
+```
