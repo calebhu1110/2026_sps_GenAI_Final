@@ -1,6 +1,7 @@
 """Run the parser on a dataset split and score it.
 
     python -m eval.run_parser_eval --backend local --model gemma3:4b --split dev
+    python -m eval.run_parser_eval ... --rules off    # model only, no core.rules
 
 Writes <out>.json (config, per-item records, summary) and <out>.md (summary
 tables), and prints the table. Records hold only the validated ParseResult
@@ -54,13 +55,14 @@ def run_items(
     items: list[dict[str, Any]],
     backend: LLMBackend,
     clock: Callable[[], float] = time.perf_counter,
+    rules: bool = True,
 ) -> list[dict[str, Any]]:
     records = []
     for item in items:
         if hasattr(backend, "last_total_tokens"):
             backend.last_total_tokens = None
         start = clock()
-        result = parse_request(item["text"], backend)
+        result = parse_request(item["text"], backend, rules=rules)
         latency = clock() - start
         pred = result.model_dump(mode="json", exclude={"requires_supervisor_confirmation"})
         records.append({
@@ -94,11 +96,12 @@ def safe_model_name(model: str) -> str:
 
 
 def default_out(config: dict[str, Any], now: dt.datetime | None = None) -> Path:
-    """<backend>-<model>-<split>-k<N>-<timestamp>, for every backend and model."""
+    """<backend>-<model>-<split>-k<N>-rules<on|off>-<timestamp>, for every backend
+    and model."""
     stamp = (now or dt.datetime.now()).strftime("%Y%m%d-%H%M%S")
     return RESULTS_DIR / (
         f"{config['backend']}-{safe_model_name(config['model'])}-{config['split']}"
-        f"-k{config['fewshot']}-{stamp}"
+        f"-k{config['fewshot']}-rules{config.get('rules', 'on')}-{stamp}"
     )
 
 
@@ -118,7 +121,9 @@ def evaluate(
         config["fewshot"], seed=config.get("fewshot_seed", 0), data_dir=data_dir
     )
     config["fewshot_ids"] = [e["id"] for e in examples]
-    records = run_items(items, FewShotBackend(backend, examples))
+    records = run_items(
+        items, FewShotBackend(backend, examples), rules=config.get("rules", "on") == "on"
+    )
     return records, summarize(records)
 
 
@@ -143,6 +148,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--fewshot-seed", type=int, default=0,
                         help="seed for picking and ordering few-shot examples")
     parser.add_argument("--limit", type=int, help="evaluate a fixed sample of N items")
+    parser.add_argument("--rules", choices=("on", "off"), default="on",
+                        help="deterministic rules after the model (core.rules; default on)")
     parser.add_argument("--out", type=Path, help="output path without extension")
     parser.add_argument("--allow-third-party", action="store_true",
                         help="required for gemini and groq; sends synthetic data only")
@@ -173,6 +180,7 @@ def main(argv: list[str] | None = None) -> int:
         "fewshot": args.fewshot,
         "fewshot_seed": args.fewshot_seed,
         "limit": args.limit,
+        "rules": args.rules,
         # Output token cap actually sent; None means the backend sets no cap.
         "max_output_tokens": max_output_tokens,
         "min_interval_s": interval,

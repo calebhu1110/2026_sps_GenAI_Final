@@ -11,6 +11,7 @@ import eval.backends
 import eval.run_parser_eval as runner
 from core.llm import BackendConfigError, BackendError, LocalBackend, MockBackend
 from core.parser import SYSTEM_PROMPT
+from core.rules import RULE_NAMES
 from eval.backends import (
     DEFAULT_FEWSHOT_K,
     OUTCOME_GROUPS,
@@ -74,7 +75,8 @@ def test_records_hold_no_raw_model_text():
     secret = "RAW-REPLY-MARKER"
     records = run_items(items, MockBackend(json.dumps({"junk": secret})))
     assert secret not in json.dumps(records)
-    assert set(records[0]["pred"]) == {"status", "reason_code", "constraints"}
+    assert set(records[0]["pred"]) == {"status", "reason_code", "constraints", "rules_applied"}
+    assert set(records[0]["pred"]["rules_applied"]) <= set(RULE_NAMES)
 
 
 def _families(split):
@@ -244,16 +246,21 @@ def test_diagnose_only_accepts_dataset_ids(clean_env, capsys):
 NOW = dt.datetime(2026, 12, 2, 19, 6, 0)
 
 
-def _out_name(backend, model, fewshot, split="dev"):
-    config = {"backend": backend, "model": model, "split": split, "fewshot": fewshot}
+def _out_name(backend, model, fewshot, split="dev", rules="on"):
+    config = {"backend": backend, "model": model, "split": split, "fewshot": fewshot,
+              "rules": rules}
     return default_out(config, now=NOW).name
 
 
 def test_default_out_name_format():
-    assert _out_name("local", "llama3.2:3b", 5) == "local-llama3-2-3b-dev-k5-20261202-190600"
-    assert _out_name("gemini", "gemini-3.8-flash", 0) == "gemini-gemini-3-8-flash-dev-k0-20261202-190600"
-    assert _out_name("groq", "openai/gpt-oss-20b", 0, "test") == (
-        "groq-openai-gpt-oss-20b-test-k0-20261202-190600"
+    assert _out_name("local", "llama3.2:3b", 5) == (
+        "local-llama3-2-3b-dev-k5-ruleson-20261202-190600"
+    )
+    assert _out_name("gemini", "gemini-3.8-flash", 0) == (
+        "gemini-gemini-3-8-flash-dev-k0-ruleson-20261202-190600"
+    )
+    assert _out_name("groq", "openai/gpt-oss-20b", 0, "test", rules="off") == (
+        "groq-openai-gpt-oss-20b-test-k0-rulesoff-20261202-190600"
     )
 
 
@@ -262,7 +269,7 @@ def test_output_names_differ_by_model_and_fewshot():
         _out_name("local", model, k)
         for model in ("llama3.2:3b", "llama3.1:8b", "gemma3:4b")
         for k in (0, 5)
-    ]
+    ] + [_out_name("local", "gemma3:4b", 0, rules="off")]
     assert len(set(names)) == len(names)
     files = {p.name for name in names for p in output_paths(Path(name))}
     assert len(files) == 2 * len(names)
@@ -309,3 +316,47 @@ def test_build_local_backend_uses_token_cap(clean_env):
     clean_env.setenv("LOCAL_MAX_TOKENS", "300")
     backend, _ = build_backend("local", "m")
     assert backend.max_tokens == 300
+
+
+# --rules on|off
+
+DUPLICATED = {"outcome": "rejected", "reason_code": "out_of_scope", "constraints": [
+    {"type": "max_night_shifts", "employee_ref": "E01", "max_per_week": 2}
+]}
+
+
+@pytest.mark.parametrize("flag,expected", [("on", "out_of_scope"), ("off", "invalid_model_output")])
+def test_cli_rules_flag_reaches_the_parser(tmp_path, monkeypatch, flag, expected):
+    mock = MockBackend(json.dumps(DUPLICATED))
+    monkeypatch.setattr(runner, "build_backend", lambda *a, **k: (mock, "fake-model"))
+    out = tmp_path / "run"
+    assert runner.main(["--limit", "1", "--fewshot", "0", "--rules", flag,
+                        "--out", str(out)]) == 0
+    payload = json.loads((tmp_path / "run.json").read_text())
+    assert payload["config"]["rules"] == flag
+    assert payload["records"][0]["pred"]["reason_code"] == expected
+    table = (tmp_path / "run.md").read_text()
+    assert f"rules={flag}" in table
+    fired = 1 if flag == "on" else 0
+    assert (f"| Rules fired (by rule) | dedupe_constraints=0, clear_non_parsed_constraints="
+            f"{fired}, relative_date=0, date_not_in_text=0 (items: {fired}) |") in table
+
+
+def test_cli_default_rules_on_and_named_in_file(tmp_path, monkeypatch):
+    items = runner.select_items(load_split("dev"), 1)
+    mock = MockBackend(*(_gold_reply(i) for i in items))
+    monkeypatch.setattr(runner, "build_backend", lambda *a, **k: (mock, "fake-model"))
+    monkeypatch.setattr(runner, "RESULTS_DIR", tmp_path)
+    assert runner.main(["--limit", "1", "--fewshot", "0"]) == 0
+    names = [p.name for p in tmp_path.iterdir()]
+    assert len(names) == 2 and all("-ruleson-" in name for name in names)
+
+
+def test_old_results_without_rules_still_render():
+    from eval.scoring import summary_table
+
+    items = runner.select_items(load_split("dev"), 2)
+    _, summary = evaluate(MockBackend(*(_gold_reply(i) for i in items)), _config(limit=2))
+    del summary["rules_applied"], summary["items_with_rules"]
+    table = summary_table(summary, _config())
+    assert "rules=n/a" in table and "| Rules fired (by rule) | n/a |" in table

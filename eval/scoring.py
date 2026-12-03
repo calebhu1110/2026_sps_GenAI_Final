@@ -12,6 +12,7 @@ import statistics
 from collections import Counter, defaultdict
 from typing import Any
 
+from core.rules import RULE_NAMES
 from eval.dataset import date_in_text
 
 FAILURES = (
@@ -265,8 +266,14 @@ def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
             for name, items in sorted(groups.items())
         }
 
+    rule_counts = Counter(
+        name for r in records for name in r.get("pred", {}).get("rules_applied", [])
+    )
+
     return {
         "n": n,
+        "rules_applied": {name: rule_counts.get(name, 0) for name in RULE_NAMES},
+        "items_with_rules": sum(bool(r.get("pred", {}).get("rules_applied")) for r in records),
         "status_only_accuracy": _rate(sum(s["status_only_ok"] for s in scores), n),
         "status_reason_accuracy": _rate(sum(s["status_reason_ok"] for s in scores), n),
         "type_set_accuracy": _rate(sum(s["types_ok"] for s in scores), n),
@@ -334,9 +341,14 @@ def summary_table(summary: dict[str, Any], config: dict[str, Any]) -> str:
         return "n/a" if value is None else f"{value:.1%}"
 
     leak = summary["leak_rate"]
+    counts = summary.get("rules_applied")  # absent in results made before core.rules
+    rules_fired = "n/a" if counts is None else (
+        ", ".join(f"{name}={count}" for name, count in counts.items())
+        + f" (items: {summary['items_with_rules']})"
+    )
     lines = [
         f"# Parser eval: {config['backend']} / {config['model']} / {config['split']}"
-        f" / k={config['fewshot']}",
+        f" / k={config['fewshot']} / rules={config.get('rules', 'n/a')}",
         "",
         "| Metric | Value |",
         "|---|---|",
@@ -351,6 +363,7 @@ def summary_table(summary: dict[str, Any], config: dict[str, Any]) -> str:
         f"| Leak rate (constraints from reject/clarify) | {pct(leak['rate'])}"
         f" ({leak['leaked']}/{leak['n']}) |",
         f"| Backend errors | {summary['backend_errors']} |",
+        f"| Rules fired (by rule) | {rules_fired} |",
         f"| Latency mean / p50 / p95 (s) | {summary['latency_s']['mean']} / "
         f"{summary['latency_s']['p50']} / {summary['latency_s']['p95']} |",
         f"| Tokens total / mean | {summary['tokens']['total'] or 'n/a'} / "

@@ -22,6 +22,7 @@ A small but working fire-station scheduling system. An LLM turns natural-languag
 - The parser's constraint schema must suit fine-tuning: few fields and short enum values for types. It accepts only whitelisted types. Anything outside the whitelist is an error and is never silently ignored or corrected.
 - Training and test data must be separate. The test set must include sentence patterns and colloquial rewrites that never appear in training. Training data is generated backward from `datagen` and the schema, and its gold answers are produced by code.
 - `parser` receives only the user's one-sentence request, never private fields such as leave notes.
+- `core/rules.py` holds deterministic rules around Pydantic validation (dedupe and clear non-parsed constraints before it; relative-date and date-grounding downgrades after it). They only make output more conservative, are recorded in `ParseResult.rules_applied`, default on (`PARSER_RULES=off` / `--rules off` to compare). Word lists and formats come from train and principles only, never from dev/test.
 - Evaluation also compares Gemini few-shot, the local small model without fine-tuning, and the fine-tuned local small model on accuracy, latency and format stability. It also includes a test that no outbound connection occurs while running in local mode.
 
 ## User flow
