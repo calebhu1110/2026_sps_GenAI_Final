@@ -22,9 +22,17 @@ FAILURES = (
     "extra_constraints",
     "missing_constraints",
     "wrong_field",
+    "range_expanded",
     "date_not_in_text",
 )
 DATE_FIELDS = ("start_date", "end_date", "date")
+CONSTRAINT_TYPES = (
+    "employee_unavailable", "shift_preference", "pin_assignment", "max_night_shifts"
+)
+RANGE_TYPES = ("employee_unavailable", "shift_preference")
+NON_PARSED = ("rejected", "needs_clarification")
+CONFUSION_ROWS = (*CONSTRAINT_TYPES, "none")
+CONFUSION_COLS = (*CONSTRAINT_TYPES, "none", "invalid_model_output", "backend_error")
 
 
 def _norm(field: str, value: Any) -> Any:
@@ -45,7 +53,8 @@ def match_constraints(
     gold: list[dict[str, Any]], pred: list[dict[str, Any]]
 ) -> tuple[list[tuple[dict, dict]], list[dict], list[dict]]:
     """Pair gold and predicted constraints of the same type, maximizing agreeing
-    fields. Returns (pairs, unmatched gold, unmatched predicted)."""
+    fields. Returns (pairs, unmatched gold, unmatched predicted); the unmatched
+    lists keep their original order."""
     pairs: list[tuple[dict, dict]] = []
     unmatched_gold: list[dict] = []
     unmatched_pred: list[dict] = []
@@ -66,37 +75,88 @@ def match_constraints(
             pairs.append((s, large[j]) if gold_is_small else (large[j], s))
         leftovers = [c for j, c in enumerate(large) if j not in chosen]
         (unmatched_pred if gold_is_small else unmatched_gold).extend(leftovers)
+    gold_order = {id(c): i for i, c in enumerate(gold)}
+    pred_order = {id(c): i for i, c in enumerate(pred)}
+    unmatched_gold.sort(key=lambda c: gold_order[id(c)])
+    unmatched_pred.sort(key=lambda c: pred_order[id(c)])
     return pairs, unmatched_gold, unmatched_pred
+
+
+def expanded_ranges(
+    unmatched_gold: list[dict[str, Any]], pred: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Predicted pin_assignments that spell out a gold date range day by day.
+
+    A person's pins count when there are at least two, their dates are distinct
+    and consecutive, and the gold has a range constraint (employee_unavailable
+    or shift_preference) for the same person that no same-type prediction matched.
+    """
+    gold_refs = {
+        _norm("employee_ref", c["employee_ref"])
+        for c in unmatched_gold
+        if c["type"] in RANGE_TYPES
+    }
+    pins: dict[str, list[dict]] = defaultdict(list)
+    for c in pred:
+        if c["type"] == "pin_assignment":
+            pins[_norm("employee_ref", c["employee_ref"])].append(c)
+    expanded: list[dict] = []
+    for ref, group in pins.items():
+        if ref not in gold_refs or len(group) < 2:
+            continue
+        dates = sorted(dt.date.fromisoformat(c["date"]) for c in group)
+        if len(set(dates)) == len(dates) and all(
+            (b - a).days == 1 for a, b in zip(dates, dates[1:])
+        ):
+            expanded.extend(group)
+    return expanded
+
+
+def _confusion_pairs(
+    gold: list[dict], pairs: list[tuple[dict, dict]], ug: list[dict], up: list[dict]
+) -> list[tuple[str, str]]:
+    result = [(g["type"], p["type"]) for g, p in pairs]
+    result += [(g["type"], p["type"]) for g, p in zip(ug, up)]
+    result += [(g["type"], "none") for g in ug[len(up):]]
+    result += [("none", p["type"]) for p in up[len(ug):]]
+    return result
 
 
 def score_item(text: str, gold: dict[str, Any], pred: dict[str, Any]) -> dict[str, Any]:
     """Score one prediction.
 
     `gold` and `pred` both have status, reason_code and constraints (JSON form).
-    Returns status_ok, types_ok, per-field [correct, total] and failure labels.
-    Field totals always count every gold field, so missing constraints count as
-    wrong fields too.
+    Field counts come in two forms: `fields` counts every gold field (unmatched
+    constraints count as wrong), `matched_fields` counts only fields inside
+    same-type pairs.
     """
-    field_counts: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+    fields: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+    matched_fields: dict[str, list[int]] = defaultdict(lambda: [0, 0])
     for constraint in gold["constraints"]:
         for name in _fields(constraint):
-            field_counts[name][1] += 1
+            fields[name][1] += 1
+    gold_non_parsed = gold["status"] in NON_PARSED
 
-    def result(failures: list[str], status_ok: bool, types_ok: bool) -> dict[str, Any]:
+    def result(failures, status_only_ok, status_reason_ok, types_ok, confusion):
         return {
-            "status_ok": status_ok,
+            "status_only_ok": status_only_ok,
+            "status_reason_ok": status_reason_ok,
             "types_ok": types_ok,
-            "fields": {k: list(v) for k, v in sorted(field_counts.items())},
+            "fields": {k: list(v) for k, v in sorted(fields.items())},
+            "matched_fields": {k: list(v) for k, v in sorted(matched_fields.items())},
+            "leaked": (pred["status"] == "parsed") if gold_non_parsed else None,
+            "confusion": [list(pair) for pair in confusion],
             "failures": failures,
             "correct": not failures,
         }
 
-    if pred["status"] == "backend_error":
-        return result(["backend_error"], False, False)
-    if pred["reason_code"] == "invalid_model_output":
-        return result(["invalid_model_output"], False, False)
+    for kind in ("backend_error", "invalid_model_output"):
+        if kind in (pred["status"], pred["reason_code"]):
+            confusion = [(c["type"], kind) for c in gold["constraints"]]
+            return result([kind], False, False, False, confusion)
 
-    status_ok = (pred["status"], pred["reason_code"]) == (gold["status"], gold["reason_code"])
+    status_only_ok = pred["status"] == gold["status"]
+    status_reason_ok = status_only_ok and pred["reason_code"] == gold["reason_code"]
     types_ok = Counter(c["type"] for c in gold["constraints"]) == Counter(
         c["type"] for c in pred["constraints"]
     )
@@ -114,22 +174,31 @@ def score_item(text: str, gold: dict[str, Any], pred: dict[str, Any]) -> dict[st
     field_wrong = False
     for g, p in pairs:
         for name in _fields(g):
+            matched_fields[name][1] += 1
             if _norm(name, g[name]) == _norm(name, p.get(name)):
-                field_counts[name][0] += 1
+                fields[name][0] += 1
+                matched_fields[name][0] += 1
             else:
                 field_wrong = True
     if field_wrong:
         failures.append("wrong_field")
 
+    expanded = expanded_ranges(unmatched_gold, pred["constraints"])
+    if expanded:
+        failures.append("range_expanded")
+    expanded_ids = {id(c) for c in expanded}
     for constraint in pred["constraints"]:
+        if id(constraint) in expanded_ids:
+            continue
         dates = [constraint[f] for f in DATE_FIELDS if constraint.get(f)]
         if any(not date_in_text(dt.date.fromisoformat(d), text) for d in dates):
             failures.append("date_not_in_text")
             break
 
-    if not status_ok and not failures:
+    if not status_reason_ok and not failures:
         failures.append("wrong_status")
-    return result(failures, status_ok, types_ok)
+    confusion = _confusion_pairs(gold["constraints"], pairs, unmatched_gold, unmatched_pred)
+    return result(failures, status_only_ok, status_reason_ok, types_ok, confusion)
 
 
 def _rate(numerator: int, denominator: int) -> float | None:
@@ -144,22 +213,41 @@ def _percentile(values: list[float], q: float) -> float | None:
     return round(ordered[index], 4)
 
 
+def _field_totals(scores: list[dict], key: str) -> dict[str, list[int]]:
+    totals: dict[str, list[int]] = defaultdict(lambda: [0, 0])
+    for s in scores:
+        for name, (correct, total) in s[key].items():
+            totals[name][0] += correct
+            totals[name][1] += total
+    return totals
+
+
+def _overall(totals: dict[str, list[int]]) -> float | None:
+    return _rate(sum(c for c, _ in totals.values()), sum(t for _, t in totals.values()))
+
+
 def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
     """Aggregate scored records. Each record has `score`, `latency_s`, `tokens`,
     `category` and `tone`."""
     n = len(records)
     scores = [r["score"] for r in records]
     answered = [s for s in scores if "backend_error" not in s["failures"]]
-    fields: dict[str, list[int]] = defaultdict(lambda: [0, 0])
-    for s in scores:
-        for name, (correct, total) in s["fields"].items():
-            fields[name][0] += correct
-            fields[name][1] += total
-    all_correct = sum(c for c, _ in fields.values())
-    all_total = sum(t for _, t in fields.values())
+    overall = _field_totals(scores, "fields")
+    matched = _field_totals(scores, "matched_fields")
     failure_counts = Counter(f for s in scores for f in s["failures"])
     latencies = [r["latency_s"] for r in records]
     tokens = [r["tokens"] for r in records if r["tokens"] is not None]
+
+    leak_groups: dict[str, list[bool]] = defaultdict(list)
+    for r in records:
+        if r["score"]["leaked"] is not None:
+            leak_groups[r["category"]].append(r["score"]["leaked"])
+    all_leaks = [x for group in leak_groups.values() for x in group]
+
+    confusion = {row: {col: 0 for col in CONFUSION_COLS} for row in CONFUSION_ROWS}
+    for s in scores:
+        for gold_label, pred_label in s["confusion"]:
+            confusion[gold_label][pred_label] += 1
 
     def grouped(key: str) -> dict[str, dict[str, Any]]:
         groups: dict[str, list[dict]] = defaultdict(list)
@@ -168,7 +256,10 @@ def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
         return {
             name: {
                 "n": len(items),
-                "status_accuracy": _rate(sum(s["status_ok"] for s in items), len(items)),
+                "status_only_accuracy": _rate(sum(s["status_only_ok"] for s in items), len(items)),
+                "status_reason_accuracy": _rate(
+                    sum(s["status_reason_ok"] for s in items), len(items)
+                ),
                 "exact_accuracy": _rate(sum(s["correct"] for s in items), len(items)),
             }
             for name, items in sorted(groups.items())
@@ -176,19 +267,40 @@ def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
 
     return {
         "n": n,
-        "status_accuracy": _rate(sum(s["status_ok"] for s in scores), n),
+        "status_only_accuracy": _rate(sum(s["status_only_ok"] for s in scores), n),
+        "status_reason_accuracy": _rate(sum(s["status_reason_ok"] for s in scores), n),
         "type_set_accuracy": _rate(sum(s["types_ok"] for s in scores), n),
         "exact_accuracy": _rate(sum(s["correct"] for s in scores), n),
-        "field_accuracy": _rate(all_correct, all_total),
+        "field_accuracy_matched": _overall(matched),
+        "field_accuracy_overall": _overall(overall),
         "field_accuracy_by_field": {
-            name: {"correct": c, "total": t, "accuracy": _rate(c, t)}
-            for name, (c, t) in sorted(fields.items())
+            name: {
+                "matched": {"correct": matched[name][0], "total": matched[name][1],
+                            "accuracy": _rate(*matched[name])},
+                "overall": {"correct": overall[name][0], "total": overall[name][1],
+                            "accuracy": _rate(*overall[name])},
+            }
+            for name in sorted(overall)
         },
         "schema_valid_rate": _rate(
             sum("invalid_model_output" not in s["failures"] for s in answered), len(answered)
         ),
         "backend_errors": failure_counts.get("backend_error", 0),
         "failures": {name: failure_counts.get(name, 0) for name in FAILURES},
+        "leak_rate": {
+            "leaked": sum(all_leaks),
+            "n": len(all_leaks),
+            "rate": _rate(sum(all_leaks), len(all_leaks)),
+            "by_category": {
+                category: {"leaked": sum(v), "n": len(v), "rate": _rate(sum(v), len(v))}
+                for category, v in sorted(leak_groups.items())
+            },
+        },
+        "type_confusion": {
+            "rows_gold": list(CONFUSION_ROWS),
+            "cols_pred": list(CONFUSION_COLS),
+            "counts": confusion,
+        },
         "latency_s": {
             "mean": round(statistics.fmean(latencies), 4) if latencies else None,
             "p50": _percentile(latencies, 0.5),
@@ -204,12 +316,24 @@ def summarize(records: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+_SHORT = {
+    "employee_unavailable": "unavail",
+    "shift_preference": "pref",
+    "pin_assignment": "pin",
+    "max_night_shifts": "max_nights",
+    "none": "none",
+    "invalid_model_output": "invalid",
+    "backend_error": "backend_err",
+}
+
+
 def summary_table(summary: dict[str, Any], config: dict[str, Any]) -> str:
     """A short Markdown summary for humans."""
 
     def pct(value: float | None) -> str:
         return "n/a" if value is None else f"{value:.1%}"
 
+    leak = summary["leak_rate"]
     lines = [
         f"# Parser eval: {config['backend']} / {config['model']} / {config['split']}"
         f" / k={config['fewshot']}",
@@ -217,30 +341,63 @@ def summary_table(summary: dict[str, Any], config: dict[str, Any]) -> str:
         "| Metric | Value |",
         "|---|---|",
         f"| Items | {summary['n']} |",
-        f"| Status accuracy | {pct(summary['status_accuracy'])} |",
+        f"| Status accuracy (status only) | {pct(summary['status_only_accuracy'])} |",
+        f"| Status accuracy (status + reason_code) | {pct(summary['status_reason_accuracy'])} |",
         f"| Constraint type-set accuracy | {pct(summary['type_set_accuracy'])} |",
-        f"| Field accuracy | {pct(summary['field_accuracy'])} |",
+        f"| Field accuracy, matched types only | {pct(summary['field_accuracy_matched'])} |",
+        f"| Field accuracy, overall | {pct(summary['field_accuracy_overall'])} |",
         f"| Exact (no failure) | {pct(summary['exact_accuracy'])} |",
         f"| Schema-valid rate | {pct(summary['schema_valid_rate'])} |",
+        f"| Leak rate (constraints from reject/clarify) | {pct(leak['rate'])}"
+        f" ({leak['leaked']}/{leak['n']}) |",
         f"| Backend errors | {summary['backend_errors']} |",
         f"| Latency mean / p50 / p95 (s) | {summary['latency_s']['mean']} / "
         f"{summary['latency_s']['p50']} / {summary['latency_s']['p95']} |",
         f"| Tokens total / mean | {summary['tokens']['total'] or 'n/a'} / "
         f"{summary['tokens']['mean'] or 'n/a'} |",
         "",
-        "| Field | Accuracy |",
-        "|---|---|",
-        *(f"| {name} | {pct(v['accuracy'])} ({v['correct']}/{v['total']}) |"
-          for name, v in summary["field_accuracy_by_field"].items()),
+        "| Field | Matched types only | Overall |",
+        "|---|---|---|",
+        *(
+            f"| {name} | {pct(v['matched']['accuracy'])} ({v['matched']['correct']}/"
+            f"{v['matched']['total']}) | {pct(v['overall']['accuracy'])} "
+            f"({v['overall']['correct']}/{v['overall']['total']}) |"
+            for name, v in summary["field_accuracy_by_field"].items()
+        ),
         "",
         "| Failure | Count |",
         "|---|---|",
         *(f"| {name} | {count} |" for name, count in summary["failures"].items()),
+        "",
+        "| Leak by category | Leaked / n | Rate |",
+        "|---|---|---|",
+        *(
+            f"| {name} | {v['leaked']}/{v['n']} | {pct(v['rate'])} |"
+            for name, v in leak["by_category"].items()
+        ),
+    ]
+    confusion = summary["type_confusion"]
+    cols = confusion["cols_pred"]
+    lines += [
+        "",
+        "Type confusion (rows: gold, columns: predicted; per constraint)",
+        "",
+        "| gold \\ pred | " + " | ".join(_SHORT[c] for c in cols) + " |",
+        "|---|" + "---|" * len(cols),
+    ]
+    lines += [
+        f"| {_SHORT[row]} | " + " | ".join(str(confusion["counts"][row][c]) for c in cols) + " |"
+        for row in confusion["rows_gold"]
     ]
     for key, title in (("by_category", "Category"), ("by_tone", "Tone")):
-        lines += ["", f"| {title} | n | Status acc. | Exact acc. |", "|---|---|---|---|"]
         lines += [
-            f"| {name} | {v['n']} | {pct(v['status_accuracy'])} | {pct(v['exact_accuracy'])} |"
+            "",
+            f"| {title} | n | Status only | Status + reason | Exact |",
+            "|---|---|---|---|---|",
+        ]
+        lines += [
+            f"| {name} | {v['n']} | {pct(v['status_only_accuracy'])} | "
+            f"{pct(v['status_reason_accuracy'])} | {pct(v['exact_accuracy'])} |"
             for name, v in summary[key].items()
         ]
     return "\n".join(lines) + "\n"

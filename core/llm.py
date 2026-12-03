@@ -19,6 +19,9 @@ _TIMEOUT_SECONDS = 30
 _LOCAL_TIMEOUT_SECONDS = 120
 _HTTP_TOO_MANY_REQUESTS = 429
 DEFAULT_BACKEND = "local"
+# Caps a local reply. A valid reply is a few hundred tokens at most; without a
+# cap a small model can run on until the request times out.
+DEFAULT_LOCAL_MAX_TOKENS = 512
 DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
 DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b"
 
@@ -126,10 +129,15 @@ class LocalBackend:
     """
 
     def __init__(
-        self, base_url: str, model: str, client: httpx.Client | None = None
+        self,
+        base_url: str,
+        model: str,
+        client: httpx.Client | None = None,
+        max_tokens: int = DEFAULT_LOCAL_MAX_TOKENS,
     ) -> None:
         self._url = base_url.rstrip("/") + "/chat/completions"
         self._model = model
+        self.max_tokens = max_tokens
         self._client = client or httpx.Client(timeout=_LOCAL_TIMEOUT_SECONDS)
         self.last_total_tokens: int | None = None
 
@@ -145,6 +153,7 @@ class LocalBackend:
                 "json_schema": {"name": "parse_output", "strict": True, "schema": schema},
             },
             "temperature": 0,
+            "max_tokens": self.max_tokens,
             "stream": False,
         }
         try:
@@ -196,6 +205,16 @@ def _required_key(name: str) -> str:
     return key
 
 
+def local_max_tokens() -> int:
+    """The output token cap for the local backend, from LOCAL_MAX_TOKENS."""
+    raw = os.environ.get("LOCAL_MAX_TOKENS", "").strip()
+    if not raw:
+        return DEFAULT_LOCAL_MAX_TOKENS
+    if not raw.isdigit() or int(raw) <= 0:
+        raise BackendConfigError("LOCAL_MAX_TOKENS must be a positive whole number")
+    return int(raw)
+
+
 def _local_backend() -> LocalBackend:
     base_url = _required_key("LOCAL_BASE_URL")
     parsed = urlparse(base_url)
@@ -203,7 +222,9 @@ def _local_backend() -> LocalBackend:
         raise BackendConfigError(
             "LOCAL_BASE_URL must be an http(s) URL such as http://localhost:11434/v1"
         )
-    return LocalBackend(base_url, _required_key("LOCAL_MODEL"))
+    return LocalBackend(
+        base_url, _required_key("LOCAL_MODEL"), max_tokens=local_max_tokens()
+    )
 
 
 def get_backend(name: str | None = None) -> LLMBackend:

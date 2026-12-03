@@ -93,6 +93,7 @@ def clean_env(monkeypatch):
         "GROQ_MODEL",
         "LOCAL_BASE_URL",
         "LOCAL_MODEL",
+        "LOCAL_MAX_TOKENS",
     ):
         monkeypatch.delenv(name, raising=False)
     return monkeypatch
@@ -308,6 +309,7 @@ def test_local_sends_openai_compatible_request():
     assert body["response_format"]["type"] == "json_schema"
     assert body["response_format"]["json_schema"]["schema"] == SCHEMA
     assert body["temperature"] == 0
+    assert body["max_tokens"] == 512
     assert body["stream"] is False
     assert backend.last_total_tokens == 67
 
@@ -413,3 +415,18 @@ sys.exit(f"third-party SDKs loaded: {loaded}" if loaded else 0)
 """
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
+
+
+def test_local_max_tokens_comes_from_env(local_env, monkeypatch):
+    get_backend().complete_json("s", "u", SCHEMA)
+    assert json.loads(local_env.requests[0].content)["max_tokens"] == 512
+    monkeypatch.setenv("LOCAL_MAX_TOKENS", "256")
+    get_backend().complete_json("s", "u", SCHEMA)
+    assert json.loads(local_env.requests[1].content)["max_tokens"] == 256
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "abc", "1.5"])
+def test_local_max_tokens_must_be_positive_integer(local_env, monkeypatch, value):
+    monkeypatch.setenv("LOCAL_MAX_TOKENS", value)
+    with pytest.raises(BackendConfigError, match="LOCAL_MAX_TOKENS"):
+        get_backend()

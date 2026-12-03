@@ -46,7 +46,7 @@ The parser talks to an LLM through `core.llm.get_backend()`, chosen by `LLM_BACK
 
 | `LLM_BACKEND` | What it is | Settings |
 |---|---|---|
-| `local` (default) | Self-hosted model behind an OpenAI-compatible endpoint, such as Ollama. The only backend allowed to see real employee data. | `LOCAL_BASE_URL` (e.g. `http://localhost:11434/v1`), `LOCAL_MODEL`. No API key. |
+| `local` (default) | Self-hosted model behind an OpenAI-compatible endpoint, such as Ollama. The only backend allowed to see real employee data. | `LOCAL_BASE_URL` (e.g. `http://localhost:11434/v1`), `LOCAL_MODEL`, optional `LOCAL_MAX_TOKENS` (output cap per reply, default 512). No API key. |
 | `gemini` | Third-party API. Development baseline, synthetic data only. | `GEMINI_API_KEY`, optional `GEMINI_MODEL` |
 | `groq` | Third-party API. Development baseline, synthetic data only. | `GROQ_API_KEY`, optional `GROQ_MODEL` |
 
@@ -80,13 +80,23 @@ uv run python -m eval.dataset build
 **Run an evaluation** (local is the default backend):
 
 ```sh
-uv run python -m eval.run_parser_eval --backend local --model gemma3:4b --split dev --fewshot 0
-uv run python -m eval.run_parser_eval --backend local --split test --fewshot 5 --limit 40
+uv run python -m eval.run_parser_eval --backend local --model gemma3:4b --split dev              # 10-shot (default)
+uv run python -m eval.run_parser_eval --backend local --model gemma3:4b --split dev --fewshot 0  # zero-shot
 ```
 
-Options: `--split dev|test`, `--fewshot K` (examples taken from train only), `--limit N` (a fixed sample across families), `--out PATH`. Results go to `eval/results/` (git-ignored) as `.json` (config, per-item records, summary) and `.md` (summary tables). Records hold only validated parser output, never raw model text.
+Options: `--split dev|test`, `--fewshot K` (default 10; 0 for zero-shot), `--fewshot-seed N`, `--limit N` (a fixed sample across families), `--out PATH`. Results go to `eval/results/` (git-ignored) as `.json` (config, per-item records, summary) and `.md` (summary tables). Records hold only validated parser output, never raw model text.
 
-Metrics: status accuracy, constraint type-set accuracy, per-field accuracy, schema-valid rate, latency (mean/p50/p95) and tokens. Failure labels: `wrong_status`, `wrong_type`, `extra_constraints`, `missing_constraints`, `wrong_field`, `date_not_in_text`, `invalid_model_output`, `backend_error`.
+Few-shot examples are stratified and come from train only: with k=10, one example per category; with smaller k, examples are spread across the parsed / needs-clarification / rejected groups. Every example comes from a different train sentence family, and the order is shuffled with the seed. The config in each result file records k, the seed, the example ids and the output token cap.
+
+Metrics:
+- Status accuracy, twice: status only, and status plus `reason_code`.
+- Constraint type-set accuracy.
+- Field accuracy, twice: only inside constraints whose type matched, and overall (fields of unmatched gold constraints count as wrong).
+- Schema-valid rate, latency (mean/p50/p95) and tokens.
+- Leak rate: how often a request that should be rejected or clarified produced constraints, per category.
+- Type confusion matrix, per constraint: gold type against predicted type, plus `none`, `invalid_model_output` and `backend_error`.
+
+Failure labels: `wrong_status`, `wrong_type`, `extra_constraints`, `missing_constraints`, `wrong_field`, `range_expanded` (a date range written out as one `pin_assignment` per consecutive day), `date_not_in_text` (a predicted date that is not in the sentence; pins already labelled `range_expanded` are not counted again), `invalid_model_output`, `backend_error`.
 
 **Third-party baselines** (Gemini, Groq) need `--allow-third-party`. The script then checks that the dataset manifest marks the data as synthetic and that the files match their hashes, and waits 5 s between calls by default (`--min-interval` to change; check current free-tier limits first). Only dataset sentences can be sent.
 

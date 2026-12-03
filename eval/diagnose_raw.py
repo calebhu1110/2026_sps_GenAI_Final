@@ -29,6 +29,7 @@ from eval.backends import (
     FewShotBackend,
     ThirdPartyNotAllowed,
     build_backend,
+    DEFAULT_FEWSHOT_K,
     select_fewshot,
 )
 from eval.dataset import SPLITS, load_split
@@ -74,7 +75,8 @@ def main(argv: list[str] | None = None) -> int:
     pick = parser.add_mutually_exclusive_group()
     pick.add_argument("--ids", nargs="+", help="dataset item ids from the chosen split")
     pick.add_argument("--limit", type=int, default=3)
-    parser.add_argument("--fewshot", type=int, default=0, metavar="K")
+    parser.add_argument("--fewshot", type=int, default=DEFAULT_FEWSHOT_K, metavar="K")
+    parser.add_argument("--fewshot-seed", type=int, default=0)
     parser.add_argument("--allow-third-party", action="store_true")
     args = parser.parse_args(argv)
 
@@ -97,7 +99,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {error}", file=sys.stderr)
         return 2
     print(f"# backend={args.backend} model={model} fewshot={args.fewshot} (synthetic data only)\n")
-    diagnose(FewShotBackend(backend, select_fewshot(args.fewshot)), items)
+    examples = select_fewshot(args.fewshot, seed=args.fewshot_seed)
+    print(f"# fewshot_seed={args.fewshot_seed} max_output_tokens="
+          f"{getattr(backend, 'max_tokens', None)} examples={[e['id'] for e in examples]}\n")
+    diagnose(FewShotBackend(backend, examples), items)
     return 0
 
 

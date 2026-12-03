@@ -32,6 +32,7 @@ from eval.backends import (
     RateLimitedBackend,
     ThirdPartyNotAllowed,
     build_backend,
+    DEFAULT_FEWSHOT_K,
     select_fewshot,
 )
 from eval.dataset import DATA_DIR, load_manifest, load_split
@@ -113,7 +114,9 @@ def evaluate(
     data_dir: Path = DATA_DIR,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     items = select_items(load_split(config["split"], data_dir), config["limit"])
-    examples = select_fewshot(config["fewshot"], data_dir)
+    examples = select_fewshot(
+        config["fewshot"], seed=config.get("fewshot_seed", 0), data_dir=data_dir
+    )
     config["fewshot_ids"] = [e["id"] for e in examples]
     records = run_items(items, FewShotBackend(backend, examples))
     return records, summarize(records)
@@ -134,8 +137,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--backend", choices=BACKENDS, default="local")
     parser.add_argument("--model", help="model name (default: from .env)")
     parser.add_argument("--split", choices=EVAL_SPLITS, default="dev")
-    parser.add_argument("--fewshot", type=int, default=0, metavar="K",
-                        help="number of train examples to add to the prompt")
+    parser.add_argument("--fewshot", type=int, default=DEFAULT_FEWSHOT_K, metavar="K",
+                        help="stratified train examples to add to the prompt "
+                             f"(default {DEFAULT_FEWSHOT_K}; 0 for zero-shot)")
+    parser.add_argument("--fewshot-seed", type=int, default=0,
+                        help="seed for picking and ordering few-shot examples")
     parser.add_argument("--limit", type=int, help="evaluate a fixed sample of N items")
     parser.add_argument("--out", type=Path, help="output path without extension")
     parser.add_argument("--allow-third-party", action="store_true",
@@ -156,6 +162,7 @@ def main(argv: list[str] | None = None) -> int:
     interval = args.min_interval
     if interval is None:
         interval = DEFAULT_THIRD_PARTY_INTERVAL_S if args.backend in THIRD_PARTY else 0.0
+    max_output_tokens = getattr(backend, "max_tokens", None)
     if interval > 0:
         backend = RateLimitedBackend(backend, interval)
 
@@ -164,7 +171,10 @@ def main(argv: list[str] | None = None) -> int:
         "model": model,
         "split": args.split,
         "fewshot": args.fewshot,
+        "fewshot_seed": args.fewshot_seed,
         "limit": args.limit,
+        # Output token cap actually sent; None means the backend sets no cap.
+        "max_output_tokens": max_output_tokens,
         "min_interval_s": interval,
         "git_commit": _git_commit(),
         "dataset_sha256": load_manifest()["files"][f"{args.split}.jsonl"]["sha256"],

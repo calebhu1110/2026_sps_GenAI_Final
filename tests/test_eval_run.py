@@ -12,6 +12,8 @@ import eval.run_parser_eval as runner
 from core.llm import BackendConfigError, BackendError, LocalBackend, MockBackend
 from core.parser import SYSTEM_PROMPT
 from eval.backends import (
+    DEFAULT_FEWSHOT_K,
+    OUTCOME_GROUPS,
     DatasetNotSynthetic,
     FewShotBackend,
     RateLimitedBackend,
@@ -20,15 +22,15 @@ from eval.backends import (
     select_fewshot,
     verify_synthetic,
 )
-from eval.dataset import DATA_DIR, load_split, model_output, write
+from eval.dataset import CATEGORIES, DATA_DIR, load_split, model_output, write
 from eval.run_parser_eval import default_out, evaluate, output_paths, run_items, write_outputs
 
 
 @pytest.fixture
 def clean_env(monkeypatch):
     monkeypatch.setattr(eval.backends, "load_dotenv", lambda: None)
-    for name in ("LOCAL_BASE_URL", "LOCAL_MODEL", "GEMINI_API_KEY", "GROQ_API_KEY",
-                 "GEMINI_MODEL", "GROQ_MODEL"):
+    for name in ("LOCAL_BASE_URL", "LOCAL_MODEL", "LOCAL_MAX_TOKENS", "GEMINI_API_KEY",
+                 "GROQ_API_KEY", "GEMINI_MODEL", "GROQ_MODEL"):
         monkeypatch.delenv(name, raising=False)
     return monkeypatch
 
@@ -75,13 +77,51 @@ def test_records_hold_no_raw_model_text():
     assert set(records[0]["pred"]) == {"status", "reason_code", "constraints"}
 
 
-def test_fewshot_examples_come_from_train_only():
-    train_ids = {row["id"] for row in load_split("train")}
-    examples = select_fewshot(12)
-    assert len(examples) == 12
-    assert {e["id"] for e in examples} <= train_ids
-    assert len({e["category"] for e in examples}) == 10  # cycles through categories
-    assert select_fewshot(12) == examples
+def _families(split):
+    return {row["template_family"] for row in load_split(split)}
+
+
+def test_default_fewshot_covers_every_category_once():
+    examples = select_fewshot(DEFAULT_FEWSHOT_K)
+    assert DEFAULT_FEWSHOT_K == 10
+    assert sorted(e["category"] for e in examples) == sorted(CATEGORIES)
+
+
+@pytest.mark.parametrize("k", [3, 5, 10, 12, 20])
+def test_fewshot_comes_from_distinct_train_families_only(k):
+    examples = select_fewshot(k)
+    families = [e["template_family"] for e in examples]
+    assert len(examples) == k
+    assert len(set(families)) == k  # every example from a different family
+    assert {e["id"] for e in examples} <= {row["id"] for row in load_split("train")}
+    assert not set(families) & (_families("dev") | _families("test"))
+
+
+def test_fewshot_order_is_shuffled_not_grouped_by_category():
+    categories = [e["category"] for e in select_fewshot(10)]
+    assert categories != list(CATEGORIES)
+    assert categories != sorted(categories)
+
+
+def test_fewshot_is_fixed_per_seed():
+    assert select_fewshot(10, seed=0) == select_fewshot(10, seed=0)
+    assert select_fewshot(10, seed=0) != select_fewshot(10, seed=1)
+
+
+@pytest.mark.parametrize("k", [3, 5])
+def test_small_k_spreads_across_outcome_groups(k):
+    for seed in range(5):
+        categories = [e["category"] for e in select_fewshot(k, seed=seed)]
+        assert len(set(categories)) == k
+        for group in OUTCOME_GROUPS.values():
+            assert set(categories) & set(group), (seed, categories)
+    picked = {frozenset(e["category"] for e in select_fewshot(k, seed=s)) for s in range(5)}
+    assert picked != {frozenset(CATEGORIES[:k])}  # not always the first k categories
+
+
+def test_fewshot_larger_than_train_families_is_an_error():
+    with pytest.raises(ValueError):
+        select_fewshot(45)
 
 
 def test_fewshot_appends_examples_and_k0_is_the_production_prompt():
@@ -232,3 +272,40 @@ def test_output_names_differ_by_model_and_fewshot():
 def test_output_paths_keep_dots_in_custom_names(tmp_path):
     json_path, md_path = output_paths(tmp_path / "run-llama3.2_3b")
     assert json_path.name == "run-llama3.2_3b.json" and md_path.name == "run-llama3.2_3b.md"
+
+
+class _CappedMock(MockBackend):
+    max_tokens = 384
+
+
+def test_cli_records_fewshot_and_token_settings(tmp_path, monkeypatch):
+    items = runner.select_items(load_split("dev"), 2)
+    mock = _CappedMock(*(_gold_reply(i) for i in items))
+    monkeypatch.setattr(runner, "build_backend", lambda *a, **k: (mock, "fake-model"))
+    out = tmp_path / "run"
+    code = runner.main(["--limit", "2", "--fewshot", "4", "--fewshot-seed", "7",
+                        "--out", str(out)])
+    assert code == 0
+    config = json.loads((tmp_path / "run.json").read_text())["config"]
+    assert config["fewshot"] == 4 and config["fewshot_seed"] == 7
+    assert config["fewshot_ids"] == [e["id"] for e in select_fewshot(4, seed=7)]
+    assert config["max_output_tokens"] == 384
+    assert len(mock.calls) == 2
+    assert mock.calls[0].system.count("Request: ") == 4
+
+
+def test_cli_default_is_ten_shot(tmp_path, monkeypatch):
+    items = runner.select_items(load_split("dev"), 1)
+    mock = MockBackend(*(_gold_reply(i) for i in items))
+    monkeypatch.setattr(runner, "build_backend", lambda *a, **k: (mock, "fake-model"))
+    assert runner.main(["--limit", "1", "--out", str(tmp_path / "run")]) == 0
+    config = json.loads((tmp_path / "run.json").read_text())["config"]
+    assert config["fewshot"] == 10 and len(config["fewshot_ids"]) == 10
+    assert config["max_output_tokens"] is None  # mock sets no cap
+
+
+def test_build_local_backend_uses_token_cap(clean_env):
+    clean_env.setenv("LOCAL_BASE_URL", "http://localhost:11434/v1")
+    clean_env.setenv("LOCAL_MAX_TOKENS", "300")
+    backend, _ = build_backend("local", "m")
+    assert backend.max_tokens == 300

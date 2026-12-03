@@ -21,6 +21,7 @@ from typing import Any
 from dotenv import load_dotenv
 
 from core.llm import (
+    local_max_tokens,
     DEFAULT_GEMINI_MODEL,
     DEFAULT_GROQ_MODEL,
     BackendConfigError,
@@ -88,7 +89,10 @@ def build_backend(
     load_dotenv()
     if name == "local":
         resolved = model or _env("LOCAL_MODEL")
-        return LocalBackend(_env("LOCAL_BASE_URL"), resolved), resolved
+        backend = LocalBackend(
+            _env("LOCAL_BASE_URL"), resolved, max_tokens=local_max_tokens()
+        )
+        return backend, resolved
     if name == "gemini":
         resolved = model or os.environ.get("GEMINI_MODEL") or DEFAULT_GEMINI_MODEL
         return GeminiBackend(_env("GEMINI_API_KEY"), resolved), resolved
@@ -159,23 +163,74 @@ class FewShotBackend(_Wrapper):
         return self.inner.complete_json(system + self._suffix, user, schema)
 
 
-def select_fewshot(k: int, data_dir: Path = DATA_DIR, seed: int = 0) -> list[dict[str, Any]]:
-    """Pick k examples from the train split, cycling through categories.
+# Few-shot categories are grouped by the outcome they teach.
+OUTCOME_GROUPS: dict[str, tuple[str, ...]] = {
+    "parsed": tuple(c for c in CATEGORIES if not c.startswith(("clarify_", "reject_"))),
+    "needs_clarification": tuple(c for c in CATEGORIES if c.startswith("clarify_")),
+    "rejected": tuple(c for c in CATEGORIES if c.startswith("reject_")),
+}
+DEFAULT_FEWSHOT_K = len(CATEGORIES)
 
-    Only the train split is ever read here, so dev and test sentences cannot leak
-    into prompts.
+
+def _group_quotas(r: int) -> dict[str, int]:
+    """Split r (< number of categories) across outcome groups in proportion to
+    group size (largest remainder), with every group present once r >= 3."""
+    total = len(CATEGORIES)
+    exact = {g: r * len(cats) / total for g, cats in OUTCOME_GROUPS.items()}
+    quotas = {g: int(v) for g, v in exact.items()}
+    # Ties go to the smaller group, so minority outcomes are not crowded out.
+    order = sorted(exact, key=lambda g: (-(exact[g] - quotas[g]), len(OUTCOME_GROUPS[g])))
+    for group in order[: r - sum(quotas.values())]:
+        quotas[group] += 1
+    if r >= len(OUTCOME_GROUPS):
+        for group in OUTCOME_GROUPS:
+            if quotas[group] == 0:
+                donor = max(quotas, key=lambda g: (quotas[g], len(OUTCOME_GROUPS[g])))
+                quotas[donor] -= 1
+                quotas[group] += 1
+    return quotas
+
+
+def _fewshot_categories(k: int, rng: random.Random) -> list[str]:
+    rounds, rest = divmod(k, len(CATEGORIES))
+    chosen = list(CATEGORIES) * rounds
+    if rest:
+        for group, quota in _group_quotas(rest).items():
+            chosen += rng.sample(OUTCOME_GROUPS[group], quota)
+    return chosen
+
+
+def select_fewshot(
+    k: int, seed: int = 0, data_dir: Path = DATA_DIR
+) -> list[dict[str, Any]]:
+    """Pick k stratified examples from the train split.
+
+    Categories: every category once per full round of 10; a partial round is
+    spread across the outcome groups (parsed / needs_clarification / rejected).
+    Each example comes from a different train template family, and the final
+    order is shuffled so examples are not grouped by category.
+
+    Only the train split is ever read here, so dev and test sentences and
+    sentence patterns cannot leak into prompts.
     """
     if k <= 0:
         return []
     rng = random.Random(seed)
-    by_category: dict[str, list[dict]] = {c: [] for c in CATEGORIES}
+    families: dict[str, dict[str, list[dict]]] = {c: {} for c in CATEGORIES}
     for row in load_split("train", data_dir):
-        by_category[row["category"]].append(row)
-    for rows in by_category.values():
-        rng.shuffle(rows)
+        families[row["category"]].setdefault(row["template_family"], []).append(row)
+    total_families = sum(len(f) for f in families.values())
+    if k > total_families:
+        raise ValueError(f"k={k} exceeds the {total_families} train template families")
+
+    used: set[str] = set()
     picked: list[dict] = []
-    while len(picked) < k and any(by_category.values()):
-        for category in CATEGORIES:
-            if by_category[category] and len(picked) < k:
-                picked.append(by_category[category].pop())
+    for category in _fewshot_categories(k, rng):
+        unused = sorted(f for f in families[category] if f not in used)
+        if not unused:
+            raise ValueError(f"no unused train family left in {category} for k={k}")
+        family = rng.choice(unused)
+        used.add(family)
+        picked.append(rng.choice(families[category][family]))
+    rng.shuffle(picked)
     return picked
