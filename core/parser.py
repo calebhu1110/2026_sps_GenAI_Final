@@ -140,9 +140,12 @@ def _normalize(node: Any, definitions: dict[str, Any]) -> Any:
         elif key == "format":
             result["description"] = "Calendar date as YYYY-MM-DD"
         elif key == "properties":
-            result[key] = {
-                name: _normalize(schema, definitions) for name, schema in value.items()
-            }
+            # `type` first. Grammar-constrained decoders (Ollama strict json_schema)
+            # emit fields in schema order, and the fine-tuning labels from
+            # eval/dataset.py put `type` first; Pydantic would otherwise list
+            # inherited date-range fields before it. Validation is unaffected.
+            ordered = sorted(value, key=lambda name: name != "type")
+            result[key] = {name: _normalize(value[name], definitions) for name in ordered}
         else:
             result[key] = _normalize(value, definitions)
     if result.get("type") == "object":

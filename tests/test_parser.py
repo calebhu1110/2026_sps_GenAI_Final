@@ -441,3 +441,58 @@ def test_gemma_regressions(case_id, text, raw, expected):
     assert len(result.constraints) == (1 if status == "parsed" else 0)
     without = parse_request(text, MockBackend(raw), rules=False)
     assert (without.status, without.reason_code, without.rules_applied) != (status, code, rules)
+
+
+# Field order: the provider schema must list fields in the same order as the
+# fine-tuning labels, because grammar-constrained decoding follows schema order.
+
+GOLD_EXAMPLES = {
+    "employee_unavailable": dict(employee_ref="E01", start_date="2027-01-08",
+                                 end_date="2027-01-09", shift_type=None),
+    "shift_preference": dict(employee_ref="E01", start_date="2027-01-08",
+                             end_date="2027-01-09", shift_type="night", kind="avoid", weight=2),
+    "pin_assignment": dict(employee_ref="E01", date="2027-01-08", shift_type="day",
+                           unit_id="A-ENGINE"),
+    "max_night_shifts": dict(employee_ref="E01", max_per_week=2),
+}
+
+
+def _variant_orders():
+    variants = provider_schema()["properties"]["constraints"]["items"]["anyOf"]
+    return {v["properties"]["type"]["enum"][0]: v for v in variants}
+
+
+def test_schema_field_order_matches_dataset_gold():
+    from eval.dataset import constraint
+
+    variants = _variant_orders()
+    assert set(variants) == set(GOLD_EXAMPLES)
+    for ctype, fields in GOLD_EXAMPLES.items():
+        gold = constraint(type=ctype, **fields)
+        order = list(variants[ctype]["properties"])
+        assert list(gold) == order, ctype
+        assert variants[ctype]["required"] == order, ctype
+
+
+def test_schema_field_order_matches_every_train_sft_label():
+    from eval.dataset import DATA_DIR
+
+    variants = _variant_orders()
+    checked = 0
+    for line in (DATA_DIR / "train_sft.jsonl").read_text(encoding="utf-8").splitlines():
+        reply = json.loads(json.loads(line)["messages"][2]["content"])
+        assert list(reply) == list(provider_schema()["properties"])
+        for c in reply["constraints"]:
+            assert list(c) == list(variants[c["type"]]["properties"])
+            checked += 1
+    assert checked == 324
+
+
+def test_validation_schema_keeps_pydantic_order():
+    # Only the provider view is reordered; the validating models are untouched.
+    from core.parser import _ModelOutput
+
+    defs = _ModelOutput.model_json_schema()["$defs"]
+    assert list(defs["EmployeeUnavailable"]["properties"])[:4] == [
+        "employee_ref", "start_date", "end_date", "type",
+    ]
