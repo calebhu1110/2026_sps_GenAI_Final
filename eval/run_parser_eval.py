@@ -86,10 +86,25 @@ def _git_commit() -> str:
         return "unknown"
 
 
-def _default_out(config: dict[str, Any]) -> Path:
-    stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
-    model = re.sub(r"[^\w.-]+", "_", config["model"])
-    return RESULTS_DIR / f"{config['backend']}-{model}-{config['split']}-k{config['fewshot']}-{stamp}"
+def safe_model_name(model: str) -> str:
+    """Model names like llama3.2:3b contain '.' and ':', which break file names
+    (a '.' looks like an extension). Keep letters, digits, '_' and '-' only."""
+    return re.sub(r"[^A-Za-z0-9_-]+", "-", model).strip("-") or "model"
+
+
+def default_out(config: dict[str, Any], now: dt.datetime | None = None) -> Path:
+    """<backend>-<model>-<split>-k<N>-<timestamp>, for every backend and model."""
+    stamp = (now or dt.datetime.now()).strftime("%Y%m%d-%H%M%S")
+    return RESULTS_DIR / (
+        f"{config['backend']}-{safe_model_name(config['model'])}-{config['split']}"
+        f"-k{config['fewshot']}-{stamp}"
+    )
+
+
+def output_paths(out: Path) -> tuple[Path, Path]:
+    """Append extensions instead of Path.with_suffix, which would cut a name
+    such as 'run-llama3.2' at its last '.'."""
+    return out.with_name(out.name + ".json"), out.with_name(out.name + ".md")
 
 
 def evaluate(
@@ -108,8 +123,9 @@ def write_outputs(out: Path, config: dict, records: list, summary: dict) -> str:
     out.parent.mkdir(parents=True, exist_ok=True)
     table = summary_table(summary, config)
     payload = {"config": config, "summary": summary, "records": records}
-    out.with_suffix(".json").write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-    out.with_suffix(".md").write_text(table, encoding="utf-8")
+    json_path, md_path = output_paths(out)
+    json_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    md_path.write_text(table, encoding="utf-8")
     return table
 
 
@@ -155,10 +171,11 @@ def main(argv: list[str] | None = None) -> int:
         "started_at": dt.datetime.now().isoformat(timespec="seconds"),
     }
     records, summary = evaluate(backend, config)
-    out = args.out or _default_out(config)
+    out = args.out or default_out(config)
     table = write_outputs(out, config, records, summary)
     print(table)
-    print(f"Wrote {out.with_suffix('.json')} and {out.with_suffix('.md')}")
+    json_path, md_path = output_paths(out)
+    print(f"Wrote {json_path} and {md_path}")
     return 0
 
 

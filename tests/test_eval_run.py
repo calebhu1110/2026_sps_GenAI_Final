@@ -1,6 +1,9 @@
+import datetime as dt
 import json
 import subprocess
 import sys
+
+from pathlib import Path
 
 import pytest
 
@@ -18,7 +21,7 @@ from eval.backends import (
     verify_synthetic,
 )
 from eval.dataset import DATA_DIR, load_split, model_output, write
-from eval.run_parser_eval import evaluate, run_items, write_outputs
+from eval.run_parser_eval import default_out, evaluate, output_paths, run_items, write_outputs
 
 
 @pytest.fixture
@@ -196,3 +199,36 @@ def test_diagnose_only_accepts_dataset_ids(clean_env, capsys):
 
     assert main(["--ids", "made-up#00"]) == 2
     assert "not in the dev split" in capsys.readouterr().err
+
+
+NOW = dt.datetime(2026, 12, 2, 19, 6, 0)
+
+
+def _out_name(backend, model, fewshot, split="dev"):
+    config = {"backend": backend, "model": model, "split": split, "fewshot": fewshot}
+    return default_out(config, now=NOW).name
+
+
+def test_default_out_name_format():
+    assert _out_name("local", "llama3.2:3b", 5) == "local-llama3-2-3b-dev-k5-20261202-190600"
+    assert _out_name("gemini", "gemini-3.8-flash", 0) == "gemini-gemini-3-8-flash-dev-k0-20261202-190600"
+    assert _out_name("groq", "openai/gpt-oss-20b", 0, "test") == (
+        "groq-openai-gpt-oss-20b-test-k0-20261202-190600"
+    )
+
+
+def test_output_names_differ_by_model_and_fewshot():
+    names = [
+        _out_name("local", model, k)
+        for model in ("llama3.2:3b", "llama3.1:8b", "gemma3:4b")
+        for k in (0, 5)
+    ]
+    assert len(set(names)) == len(names)
+    files = {p.name for name in names for p in output_paths(Path(name))}
+    assert len(files) == 2 * len(names)
+    assert all("." not in name and ":" not in name for name in names)
+
+
+def test_output_paths_keep_dots_in_custom_names(tmp_path):
+    json_path, md_path = output_paths(tmp_path / "run-llama3.2_3b")
+    assert json_path.name == "run-llama3.2_3b.json" and md_path.name == "run-llama3.2_3b.md"
