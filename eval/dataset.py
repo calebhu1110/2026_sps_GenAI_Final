@@ -15,7 +15,6 @@ import datetime as dt
 import hashlib
 import json
 import random
-import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -26,6 +25,7 @@ from pydantic import TypeAdapter
 from core.datagen import generate
 from core.models import ConstraintSpec, Employee
 from core.parser import SYSTEM_PROMPT
+from core.rules import date_in_text, date_mentions  # noqa: F401  (re-exported)
 
 DATA_DIR = Path(__file__).parent / "data"
 SEED = 0
@@ -71,23 +71,7 @@ def format_date(date: dt.date, fmt: str) -> str:
     raise ValueError(fmt)
 
 
-def date_mentions(date: dt.date) -> list[str]:
-    """Every way this dataset (or a reader) may write a full calendar date."""
-    return [
-        date.isoformat(),
-        f"{date:%B} {date.day}, {date.year}",
-        f"{date:%b} {date.day}, {date.year}",
-        f"{date.day} {date:%b} {date.year}",
-        f"{date.day} {date:%B} {date.year}",
-    ]
-
-
-def date_in_text(date: dt.date, text: str) -> bool:
-    """True if the full date is written in the text (so 8 Jan never matches 18 Jan)."""
-    return any(
-        re.search(rf"(?<![\w-]){re.escape(mention)}(?![\w-])", text)
-        for mention in date_mentions(date)
-    )
+# date_mentions / date_in_text live in core.rules (the parser uses them too).
 
 
 # --- Gold helpers -------------------------------------------------------------

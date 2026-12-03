@@ -1,0 +1,234 @@
+import copy
+import datetime as dt
+
+import pytest
+
+from core.rules import (
+    RULE_NAMES,
+    apply_post_rules,
+    apply_pre_rules,
+    clear_non_parsed_constraints,
+    date_in_text,
+    date_not_in_text,
+    dedupe_constraints,
+    has_relative_date,
+    relative_date,
+)
+from eval.dataset import load_split, model_output
+
+NIGHTS = {"type": "max_night_shifts", "employee_ref": "Alex Kim", "max_per_week": 2}
+PIN = {
+    "type": "pin_assignment", "employee_ref": "Alex Kim", "date": "2027-01-24",
+    "shift_type": "day", "unit_id": "A-ENGINE",
+}
+RANGE = {
+    "type": "employee_unavailable", "employee_ref": "E03",
+    "start_date": "2027-01-24", "end_date": "2027-01-26", "shift_type": None,
+}
+
+
+def _out(outcome="parsed", reason=None, constraints=()):
+    return {"outcome": outcome, "reason_code": reason, "constraints": list(constraints)}
+
+
+def _unchanged_after(rule, text, output):
+    before = copy.deepcopy(output)
+    result = rule(text, output)
+    assert output == before, "rules must not mutate their input"
+    return result
+
+
+# --- Rule 4: dedupe -------------------------------------------------------------
+
+
+def test_dedupe_drops_exact_repeats_and_keeps_order():
+    out = _out(constraints=[PIN, NIGHTS, PIN, NIGHTS, PIN])
+    assert _unchanged_after(dedupe_constraints, "", out)["constraints"] == [PIN, NIGHTS]
+
+
+def test_dedupe_ignores_key_order():
+    reordered = dict(reversed(list(PIN.items())))
+    assert dedupe_constraints("", _out(constraints=[PIN, reordered]))["constraints"] == [PIN]
+
+
+def test_dedupe_keeps_near_duplicates():
+    other = {**NIGHTS, "max_per_week": 3}
+    assert dedupe_constraints("", _out(constraints=[NIGHTS, other])) is None
+
+
+@pytest.mark.parametrize("output", [None, [], "x", {"constraints": "x"}, _out(constraints=[PIN])])
+def test_dedupe_leaves_malformed_or_clean_output_alone(output):
+    assert dedupe_constraints("", output) is None
+
+
+# --- Rule 1: clear constraints on non-parsed output -----------------------------
+
+
+@pytest.mark.parametrize(
+    "outcome,reason",
+    [("rejected", "out_of_scope"), ("rejected", "rule_relaxation"),
+     ("needs_clarification", "relative_date")],
+)
+def test_non_parsed_output_loses_its_constraints(outcome, reason):
+    out = _out(outcome, reason, [PIN])
+    assert _unchanged_after(clear_non_parsed_constraints, "", out) == _out(outcome, reason)
+
+
+def test_parsed_output_keeps_its_constraints():
+    assert clear_non_parsed_constraints("", _out(constraints=[PIN])) is None
+
+
+@pytest.mark.parametrize("output", [_out("rejected", "out_of_scope"), {"outcome": "rejected"}, None])
+def test_clear_has_nothing_to_do_without_constraints(output):
+    assert clear_non_parsed_constraints("", output) is None
+
+
+# --- Rule 3: relative dates -----------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # train template phrases
+        "E03 is unavailable next Friday.",
+        "Alex can't come in tomorrow",
+        "Alex can't come in today",
+        "Alex can't come in the day after tomorrow",
+        "put Alex on A-ENGINE nights this weekend",
+        "Alex would prefer to avoid nights for the next two weeks.",
+        "Alex would prefer to avoid nights for the rest of the month.",
+        "Alex would prefer to avoid nights for the coming week.",
+        # same kind, by principle
+        "Alex is off TONIGHT",
+        "Alex is out this Friday",
+        "Alex is out next week",
+        "Alex wants days the following week",
+        "any upcoming nights for Alex should be avoided",
+        "Alex is away in 3 days",
+        "Alex is back two weeks from now",
+        "Alex is out until the end of the month",
+    ],
+)
+def test_relative_phrases_are_detected(text):
+    assert has_relative_date(text)
+    assert _unchanged_after(relative_date, text, _out(constraints=[NIGHTS])) == _out(
+        "needs_clarification", "relative_date"
+    )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Alex Kim should work at most 3 night shifts per week.",
+        "max 2 nights a week for E03",
+        "Limit Alex to no more than two night shifts in any week.",
+        "Going forward, the number of nights Alex works each week shouldn't go above 2.",
+        "Alex can do 3 nights in a week at most",
+        "Alex is unavailable from 2027-01-24 to 2027-01-26.",
+        "Todd Weekes is out 24 Jan 2027",  # names containing "tod"/"week"
+    ],
+)
+def test_ordinary_requests_are_not_relative(text):
+    assert not has_relative_date(text)
+    assert relative_date(text, _out(constraints=[NIGHTS])) is None
+
+
+@pytest.mark.parametrize("outcome,reason", [("rejected", "out_of_scope"),
+                                            ("needs_clarification", "missing_field")])
+def test_relative_rule_never_overrides_a_non_parsed_outcome(outcome, reason):
+    assert relative_date("approve Alex's leave tomorrow", _out(outcome, reason)) is None
+
+
+# --- Rule 2: date grounding -----------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "written",
+    ["2027-01-24", "January 24, 2027", "Jan 24, 2027", "24 Jan 2027", "24 January 2027"],
+)
+def test_every_supported_date_format_grounds(written):
+    text = f"put Alex Kim on A-ENGINE, day shift, {written}"
+    assert date_in_text(dt.date(2027, 1, 24), text)
+    assert _unchanged_after(date_not_in_text, text, _out(constraints=[PIN])) is None
+
+
+def test_date_must_match_whole_day_number():
+    assert not date_in_text(dt.date(2027, 1, 8), "Alex is out 18 Jan 2027")
+    assert not date_in_text(dt.date(2027, 1, 18), "Alex is out 8 Jan 2027")
+
+
+def test_off_by_one_date_is_flagged():
+    text = "put Alex Kim on A-ENGINE, day shift, 2027-01-25"
+    assert date_not_in_text(text, _out(constraints=[PIN])) == _out(
+        "needs_clarification", "missing_field"
+    )
+
+
+def test_invented_year_range_on_a_nights_sentence_is_flagged():
+    text = "Indigo Birch shouldn't get more than 3 nights a week"
+    pref = {
+        "type": "shift_preference", "employee_ref": "Indigo Birch",
+        "start_date": "2024-01-01", "end_date": "2024-12-31",
+        "shift_type": "night", "kind": "avoid", "weight": 2,
+    }
+    assert date_not_in_text(text, _out(constraints=[pref]))["outcome"] == "needs_clarification"
+
+
+def test_every_date_of_a_range_must_be_written():
+    only_start = "E03 is out from 2027-01-24"
+    both = "E03 is out from 2027-01-24 to 2027-01-26"
+    assert date_not_in_text(only_start, _out(constraints=[RANGE])) is not None
+    assert date_not_in_text(both, _out(constraints=[RANGE])) is None
+
+
+def test_grounding_accepts_date_objects_and_skips_dateless_constraints():
+    pin = {**PIN, "date": dt.date(2027, 1, 24)}
+    assert date_not_in_text("on 24 Jan 2027", _out(constraints=[pin, NIGHTS])) is None
+    assert date_not_in_text("max 2 nights a week", _out(constraints=[NIGHTS])) is None
+
+
+# --- Pipeline -------------------------------------------------------------------
+
+
+def test_pipeline_reports_only_rules_that_changed_something():
+    out, applied = apply_pre_rules("", _out("rejected", "out_of_scope", [PIN, PIN]))
+    assert out == _out("rejected", "out_of_scope")
+    assert applied == ["dedupe_constraints", "clear_non_parsed_constraints"]
+    out, applied = apply_post_rules("Alex is out tomorrow", _out(constraints=[PIN]))
+    assert applied == ["relative_date"]  # date rule sees no parsed output left
+    assert set(applied) <= set(RULE_NAMES)
+
+
+# --- False-positive check on train (gold answers) --------------------------------
+# Rules 2 and 3 must never fire on a correct parsed answer, and rule 3 must catch
+# every train clarify_relative_date sentence. Uses train only.
+
+TRAIN = load_split("train")
+TRAIN_PARSED = [row for row in TRAIN if row["gold"]["status"] == "parsed"]
+TRAIN_RELATIVE = [row for row in TRAIN if row["category"] == "clarify_relative_date"]
+
+
+def test_train_split_is_large_enough_to_mean_something():
+    assert len(TRAIN_PARSED) >= 200 and len(TRAIN_RELATIVE) >= 40
+
+
+def test_rules_2_and_3_never_fire_on_train_gold_parsed():
+    fired = [
+        row["id"] for row in TRAIN_PARSED
+        if relative_date(row["text"], model_output(row["gold"])) is not None
+        or date_not_in_text(row["text"], model_output(row["gold"])) is not None
+    ]
+    assert fired == []
+
+
+def test_rule_3_catches_every_train_relative_date_sentence():
+    missed = [row["id"] for row in TRAIN_RELATIVE if not has_relative_date(row["text"])]
+    assert missed == []
+
+
+def test_no_rule_changes_any_train_gold_answer():
+    for row in TRAIN:
+        gold = model_output(row["gold"])
+        out, pre = apply_pre_rules(row["text"], gold)
+        out, post = apply_post_rules(row["text"], out)
+        assert (out, pre + post) == (gold, []), row["id"]

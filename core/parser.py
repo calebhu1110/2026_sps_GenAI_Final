@@ -5,16 +5,25 @@ employee data, and must not gain any. Safety does not depend on the model
 behaving. Whatever comes back is strictly validated, anything outside the
 whitelist is rejected, and even valid output has no effect until a supervisor
 confirms it.
+
+Between the model and the result sit deterministic rules (`core.rules`). They
+only make the output more conservative (drop constraints, or downgrade
+"parsed" to "needs_clarification") and never add or alter a constraint field.
+Which rules changed the result is recorded in `ParseResult.rules_applied`.
+They are on by default; `rules=False` or env PARSER_RULES=off turns them off.
 """
 
 from __future__ import annotations
 
+import json
+import os
 from typing import Any, Literal
 
 from pydantic import Field, ValidationError, model_validator
 
 from core.llm import BackendError, LLMBackend
 from core.models import KNOWN_UNIT_IDS, ConstraintSpec, _Model
+from core.rules import RuleName, apply_post_rules, apply_pre_rules
 
 MAX_REQUEST_CHARS = 500
 MAX_CONSTRAINTS = 5
@@ -92,6 +101,8 @@ class ParseResult(_Model):
         ClarificationCode | ModelRejectionCode | SystemRejectionCode | BackendErrorCode | None
     ) = None
     constraints: list[ConstraintSpec] = Field(default_factory=list)
+    # Fixed rule names only (never model text): which rules changed the result.
+    rules_applied: list[RuleName] = Field(default_factory=list)
     requires_supervisor_confirmation: Literal[True] = True
 
 
@@ -146,7 +157,15 @@ def provider_schema() -> dict[str, Any]:
     return _normalize(schema, schema.get("$defs", {}))
 
 
-def parse_request(text: str, backend: LLMBackend) -> ParseResult:
+def rules_enabled(rules: bool | None = None) -> bool:
+    """An explicit argument wins; otherwise env PARSER_RULES (default on).
+    Only "off", "0" or "false" turn the rules off."""
+    if rules is not None:
+        return rules
+    return os.environ.get("PARSER_RULES", "").strip().lower() not in {"off", "0", "false"}
+
+
+def parse_request(text: str, backend: LLMBackend, *, rules: bool | None = None) -> ParseResult:
     """Parse one sentence. Every failure yields a result with no constraints."""
     if not text.strip() or len(text) > MAX_REQUEST_CHARS:
         return ParseResult(status="rejected", reason_code="invalid_input")
@@ -156,12 +175,33 @@ def parse_request(text: str, backend: LLMBackend) -> ParseResult:
         return ParseResult(status="backend_error", reason_code=error.kind)
     except Exception:
         return ParseResult(status="backend_error", reason_code="unavailable")
+
+    use_rules = rules_enabled(rules)
+    applied: list[RuleName] = []
     try:
+        if use_rules:
+            reply, applied = apply_pre_rules(text, json.loads(raw))
+            # Re-serialize: strict validation of JSON accepts ISO date strings.
+            raw = json.dumps(reply)
         output = _ModelOutput.model_validate_json(raw, strict=True)
-    except ValidationError:
-        return ParseResult(status="rejected", reason_code="invalid_model_output")
+    except (ValueError, ValidationError):  # json.JSONDecodeError is a ValueError
+        return ParseResult(
+            status="rejected", reason_code="invalid_model_output", rules_applied=applied
+        )
+    if not use_rules:
+        return ParseResult(
+            status=output.outcome,
+            reason_code=output.reason_code,
+            constraints=output.constraints,
+        )
+
+    final, post = apply_post_rules(text, output.model_dump())
+    # Post rules never add or edit constraints, so re-validating is a formality
+    # that keeps the "only validated values leave the parser" invariant.
+    validated = _ModelOutput.model_validate(final)
     return ParseResult(
-        status=output.outcome,
-        reason_code=output.reason_code,
-        constraints=output.constraints,
+        status=validated.outcome,
+        reason_code=validated.reason_code,
+        constraints=validated.constraints,
+        rules_applied=applied + post,
     )
