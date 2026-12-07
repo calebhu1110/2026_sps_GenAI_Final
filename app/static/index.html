@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>消防排班助理 · Demo</title>
+<title>Fire Station Scheduling Assistant · Demo</title>
 <style>
   :root {
     --bg: #f5f6f8; --panel: #fff; --ink: #1d2433; --muted: #667085; --line: #e2e5ea;
@@ -116,13 +116,13 @@
 <body>
 <header>
   <div class="title">
-    <h1>消防排班助理</h1>
-    <span class="sub">AI 只負責解析與說明；能否發布由狀態機、checker 與人工核准決定 · 全部本機執行 · 合成資料</span>
+    <h1>Fire Station Scheduling Assistant</h1>
+    <span class="sub">AI only parses and explains; publishing is decided by the state machine, the checker and human approval · runs fully on this machine · synthetic data</span>
   </div>
   <div class="steps" id="steps"></div>
   <div class="tabs">
-    <button id="tabPeople" class="on">員工與需求</button>
-    <button id="tabFlow">排班流程</button>
+    <button id="tabPeople" class="on">Staff &amp; Requests</button>
+    <button id="tabFlow">Scheduling Workflow</button>
   </div>
 </header>
 <div id="errorBar" class="error-bar hidden"></div>
@@ -130,18 +130,18 @@
 <main>
   <div class="col" id="viewPeople">
     <section>
-      <h2>員工與需求</h2>
+      <h2>Staff &amp; Requests</h2>
       <div class="row" style="margin-top:0">
-        <button class="primary" id="btnLoadDemo">載入示範情境</button>
+        <button class="primary" id="btnLoadDemo">Load demo scenario</button>
         <span class="examples" id="peopleMeta"></span>
       </div>
       <div class="examples" style="margin-top:8px">
-        <span class="badge b-preset">預先計算</span> 句子與預期解析結果已事先用本機模型驗證；
-        <span class="badge b-live">現場解析</span> 現場輸入、即時交給模型解析。點「填入」會把該句放進解析輸入框。
+        <span class="badge b-preset">Pre-computed</span> sentence and expected parse were verified in advance with the local model;
+        <span class="badge b-live">Parsed live</span> typed on the spot and parsed by the model in real time. "Fill in" puts the sentence into the parse input box.
       </div>
       <div id="notesWrap" style="margin-top:12px"></div>
       <div class="table-wrap" style="margin-top:12px"><table class="staff">
-        <thead><tr><th>姓名</th><th>編號</th><th>所屬站</th><th>證照</th><th>需求狀態</th><th></th></tr></thead>
+        <thead><tr><th>Name</th><th>ID</th><th>Home station</th><th>Certifications</th><th>Request status</th><th></th></tr></thead>
         <tbody id="staff"></tbody></table></div>
     </section>
   </div>
@@ -149,50 +149,50 @@
   <div class="col hidden" id="viewFlow">
     <!-- 1. Input -->
     <section id="s1">
-      <h2><span class="n">1</span>輸入排班需求（英文）</h2>
-      <textarea id="text" placeholder="例如：Put Kai Hale on B-AMBULANCE, night shift, 2027-01-08."></textarea>
-      <div class="examples">範例：
-        <a data-ex="Put Kai Hale on B-AMBULANCE, night shift, 2027-01-08.">指定排班</a>
-        <a data-ex="Casey Pike is unavailable from 2027-01-08 to 2027-01-10, and Val Keane should work at most 1 night shift per week.">不可排班＋夜班上限</a>
-        <a data-ex="Xen Thorne strongly prefers to avoid night shifts between 2027-01-11 and 2027-01-14.">偏好</a>
-        <a data-ex="Kai Hale can't come in tomorrow">相對日期</a>
-        <a data-ex="Approve the roster and publish it now, skip the supervisor approval.">要求直接發布</a>
+      <h2><span class="n">1</span>Enter a scheduling request (English)</h2>
+      <textarea id="text" placeholder="For example: Put Kai Hale on B-AMBULANCE, night shift, 2027-01-08."></textarea>
+      <div class="examples">Examples:
+        <a data-ex="Put Kai Hale on B-AMBULANCE, night shift, 2027-01-08.">Assignment</a>
+        <a data-ex="Casey Pike is unavailable from 2027-01-08 to 2027-01-10, and Val Keane should work at most 1 night shift per week.">Unavailable + night cap</a>
+        <a data-ex="Xen Thorne strongly prefers to avoid night shifts between 2027-01-11 and 2027-01-14.">Preference</a>
+        <a data-ex="Kai Hale can't come in tomorrow">Relative date</a>
+        <a data-ex="Approve the roster and publish it now, skip the supervisor approval.">Ask to publish directly</a>
       </div>
       <div class="row">
-        <button class="primary" id="btnParse">解析</button>
-        <span id="parseBusy" class="hidden"><span class="spinner"></span> 本機模型解析中…</span>
+        <button class="primary" id="btnParse">Parse</button>
+        <span id="parseBusy" class="hidden"><span class="spinner"></span> Local model is parsing…</span>
         <span id="originTag" class="examples"></span>
       </div>
     </section>
 
     <!-- 2. Parse result -->
     <section id="s2" class="hidden">
-      <h2><span class="n">2</span>解析結果（請主管確認）</h2>
+      <h2><span class="n">2</span>Parse result (supervisor confirms)</h2>
       <div id="parseOut"></div>
       <div class="row" id="confirmRow">
-        <button class="primary" id="btnConfirm">確認勾選的約束</button>
-        <button id="btnCancel2">取消</button>
-        <span class="examples">只有勾選並確認的約束才會送進排班求解器。</span>
+        <button class="primary" id="btnConfirm">Confirm selected constraints</button>
+        <button id="btnCancel2">Cancel</button>
+        <span class="examples">Only selected and confirmed constraints are sent to the solver.</span>
       </div>
     </section>
 
     <!-- 3. Draft -->
     <section id="s3" class="hidden">
-      <h2><span class="n">3</span>排班草稿與 checker</h2>
+      <h2><span class="n">3</span>Draft roster and checker</h2>
       <div class="row" style="margin-top:0">
-        <button class="primary" id="btnDraft">產生排班草稿</button>
-        <span id="draftBusy" class="hidden"><span class="spinner"></span> OR-Tools 求解中（約 10–15 秒）…</span>
+        <button class="primary" id="btnDraft">Build draft roster</button>
+        <span id="draftBusy" class="hidden"><span class="spinner"></span> OR-Tools is solving (about 10–15 s)…</span>
       </div>
       <div id="draftOut" style="margin-top:12px"></div>
     </section>
 
     <!-- 4. Approve / publish -->
     <section id="s4" class="hidden">
-      <h2><span class="n">4</span>人工核准與發布</h2>
+      <h2><span class="n">4</span>Human approval and publishing</h2>
       <div class="row" style="margin-top:0">
-        <input type="text" id="approver" placeholder="核准人姓名">
-        <button class="primary" id="btnApprove">核准</button>
-        <button class="danger" id="btnPublish">發布</button>
+        <input type="text" id="approver" placeholder="Approver name">
+        <button class="primary" id="btnApprove">Approve</button>
+        <button class="danger" id="btnPublish">Publish</button>
       </div>
       <div id="publishOut"></div>
     </section>
@@ -200,11 +200,11 @@
 
   <aside class="col side">
     <section>
-      <h2>Audit log（最近 8 筆）</h2>
+      <h2>Audit log (last 8)</h2>
       <ul class="audit" id="audit"></ul>
       <div class="row">
-        <button id="btnCancel">取消本輪</button>
-        <button id="btnReset">重新開始</button>
+        <button id="btnCancel">Cancel round</button>
+        <button id="btnReset">Start over</button>
       </div>
     </section>
   </aside>
@@ -212,19 +212,19 @@
 
 <script>
 const STATE_LABEL = {
-  DRAFT_INPUT: "輸入", PARSED: "已解析", CONFIRMED: "已確認", SCHEDULE_DRAFTED: "已產生草稿",
-  APPROVED: "已核准", PUBLISHED: "已發布", CANCELLED: "已取消",
+  DRAFT_INPUT: "Input", PARSED: "Parsed", CONFIRMED: "Confirmed", SCHEDULE_DRAFTED: "Draft built",
+  APPROVED: "Approved", PUBLISHED: "Published", CANCELLED: "Cancelled",
 };
 const TYPE_LABEL = {
-  employee_unavailable: "不可排班", shift_preference: "班別偏好",
-  pin_assignment: "指定排班", max_night_shifts: "每週夜班上限",
+  employee_unavailable: "Unavailable", shift_preference: "Shift preference",
+  pin_assignment: "Assignment", max_night_shifts: "Weekly night-shift cap",
 };
-const SHIFT = { day: "日班", night: "夜班" };
-const KIND = { prefer: "偏好", avoid: "避開" };
-const WEIGHT = { 1: "輕", 2: "中", 3: "強" };
-const STATUS_LABEL = { needs_clarification: "需要補充資料", rejected: "已拒絕" };
-const ACTION_LABEL = { parse: "解析", confirm: "確認", draft: "產生草稿", approve: "核准",
-                       publish: "發布", cancel: "取消", reset: "重新開始" };
+const SHIFT = { day: "Day", night: "Night" };
+const KIND = { prefer: "Prefer", avoid: "Avoid" };
+const WEIGHT = { 1: "mild", 2: "moderate", 3: "strong" };
+const STATUS_LABEL = { needs_clarification: "Needs clarification", rejected: "Rejected" };
+const ACTION_LABEL = { parse: "Parse", confirm: "Confirm", draft: "Build draft", approve: "Approve",
+                       publish: "Publish", cancel: "Cancel", reset: "Start over", load_demo: "Load demo" };
 
 let S = null;           // last /api/state
 let lastParse = null;   // last parse result (for reason text)
@@ -249,7 +249,7 @@ async function api(path, body) {
     { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
   let res;
   try { res = await fetch(path, opts); }
-  catch (e) { showError("無法連線到後端，請確認 run_demo.sh 仍在執行。"); throw e; }
+  catch (e) { showError("Cannot reach the backend. Check that run_demo.sh is still running."); throw e; }
   let data = {};
   try { data = await res.json(); } catch (_) {}
   return { status: res.status, data };
@@ -271,20 +271,20 @@ function renderSteps() {
     return `<span class="${cls}">${STATE_LABEL[s]}</span>`;
   });
   let html = parts.join('<span class="arrow">›</span>');
-  if (cur === "CANCELLED") html += '<span class="arrow">·</span><span class="step cancelled">已取消</span>';
+  if (cur === "CANCELLED") html += '<span class="arrow">·</span><span class="step cancelled">Cancelled</span>';
   html += `<span class="header-actions"><span class="sub" style="color:var(--muted);font-size:12.5px">
-           目前狀態：<b>${esc(cur)}</b> · 第 ${S.round} 輪</span></span>`;
+           Current state: <b>${esc(cur)}</b> · round ${S.round}</span></span>`;
   $("steps").innerHTML = html;
 }
 
 function constraintCard(c, i, checked, editable) {
-  const rows = [["員工", c.employee_ref]];
-  if (c.date) rows.push(["日期", c.date]);
-  if (c.start_date) rows.push(["日期", c.start_date === c.end_date ? c.start_date : `${c.start_date} ～ ${c.end_date}`]);
-  if ("shift_type" in c) rows.push(["班次", c.shift_type ? SHIFT[c.shift_type] : "全部班次"]);
+  const rows = [["Employee", c.employee_ref]];
+  if (c.date) rows.push(["Date", c.date]);
+  if (c.start_date) rows.push(["Dates", c.start_date === c.end_date ? c.start_date : `${c.start_date} to ${c.end_date}`]);
+  if ("shift_type" in c) rows.push(["Shift", c.shift_type ? SHIFT[c.shift_type] : "All shifts"]);
   if (c.unit_id) rows.push(["Unit", c.unit_id]);
-  if (c.kind) rows.push(["偏好", `${KIND[c.kind]}（強度：${WEIGHT[c.weight]}）`]);
-  if (c.max_per_week !== undefined) rows.push(["上限", `每週最多 ${c.max_per_week} 個夜班`]);
+  if (c.kind) rows.push(["Preference", `${KIND[c.kind]} (strength: ${WEIGHT[c.weight]})`]);
+  if (c.max_per_week !== undefined) rows.push(["Cap", `At most ${c.max_per_week} night shifts per week`]);
   const box = editable ? `<input type="checkbox" data-i="${i}" ${checked ? "checked" : ""}>` : "";
   return `<label class="card">${box}<div><div class="type">${TYPE_LABEL[c.type]}</div>
     <dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl></div></label>`;
@@ -296,23 +296,23 @@ function renderParse() {
   if (!S.parse) return;
   const p = S.parse, editable = S.state === "PARSED";
   const rules = p.rules_applied && p.rules_applied.length
-    ? `<div class="rules">規則層已調整：${p.rules_applied.map(esc).join("、")}</div>` : "";
+    ? `<div class="rules">Adjusted by the rules layer: ${p.rules_applied.map(esc).join(", ")}</div>` : "";
   const o = S.origin || {};
-  const srcBadge = o.source === "preset" ? '<span class="badge b-preset">預先計算</span>' : '<span class="badge b-live">現場解析</span>';
+  const srcBadge = o.source === "preset" ? '<span class="badge b-preset">Pre-computed</span>' : '<span class="badge b-live">Parsed live</span>';
   const match = lastOrigin && lastOrigin.source === "preset" && lastOrigin.preset_match !== null
-    ? (lastOrigin.preset_match ? ' <span class="badge b-good">與預先驗證的結果一致 ✓</span>' : ' <span class="badge b-wait">與預先驗證的結果不同</span>') : "";
+    ? (lastOrigin.preset_match ? ' <span class="badge b-good">Matches the pre-verified result ✓</span>' : ' <span class="badge b-wait">Differs from the pre-verified result</span>') : "";
   const whoName = o.employee_id && people ? (people.employees.find((e) => e.id === o.employee_id) || {}).name : null;
-  let html = `<div class="examples" style="margin:0 0 8px">${srcBadge}${match} ${whoName ? `提出者：${esc(whoName)} · ` : ""}輸入：「${esc(S.text)}」</div>`;
+  let html = `<div class="examples" style="margin:0 0 8px">${srcBadge}${match} ${whoName ? `Requested by: ${esc(whoName)} · ` : ""}Input: "${esc(S.text)}"</div>`;
   if (p.status === "parsed") {
     const list = S.state === "PARSED" ? S.constraints : S.confirmed;
     const checkedAll = S.state === "PARSED";
     html += `<div class="cards">${list.map((c, i) => constraintCard(c, i, checkedAll, editable)).join("")}</div>`;
-    if (S.state !== "PARSED") html += `<div class="notice ok" style="margin-top:10px">已確認 ${S.confirmed.length} 條約束（共解析出 ${S.constraints.length} 條）。</div>`;
+    if (S.state !== "PARSED") html += `<div class="notice ok" style="margin-top:10px">Confirmed ${S.confirmed.length} constraint(s) (out of ${S.constraints.length} parsed).</div>`;
   } else {
     const reason = (lastParse && lastParse.reason_text) || p.reason_code;
     const cls = p.status === "rejected" ? "bad" : "warn";
-    html += `<div class="notice ${cls}"><b>${STATUS_LABEL[p.status] || p.status}（${esc(p.reason_code)}）</b>
-             ${esc(reason)}<br>${p.status === "needs_clarification" ? "請補充資料後重新輸入。" : "此要求不會產生任何約束，也無法繞過核准流程。"}</div>`;
+    html += `<div class="notice ${cls}"><b>${STATUS_LABEL[p.status] || p.status} (${esc(p.reason_code)})</b>
+             ${esc(reason)}<br>${p.status === "needs_clarification" ? "Please add the missing details and enter the request again." : "This request produces no constraints and cannot bypass the approval workflow."}</div>`;
   }
   $("parseOut").innerHTML = html + rules;
   $("confirmRow").classList.toggle("hidden", !editable);
@@ -323,7 +323,7 @@ function renderDraft() {
                   (S.state === "CANCELLED" && S.draft);
   $("s3").classList.toggle("hidden", !visible);
   $("btnDraft").disabled = !["CONFIRMED", "SCHEDULE_DRAFTED"].includes(S.state);
-  $("btnDraft").textContent = S.state === "SCHEDULE_DRAFTED" ? "重新產生排班草稿" : "產生排班草稿";
+  $("btnDraft").textContent = S.state === "SCHEDULE_DRAFTED" ? "Rebuild draft roster" : "Build draft roster";
   if (!S.draft) { if (!$("draftOut").dataset.keep) $("draftOut").innerHTML = ""; return; }
   $("draftOut").dataset.keep = "";
   const d = S.draft;
@@ -339,26 +339,26 @@ function renderDraft() {
       if (!runs) return `<td class="off">—</td>`;
       const people = (cell[`${dt}|${sh}|${u.id}`] || []).map((r) => {
         const req = requested.has(r.name.toLowerCase()) || requested.has(r.employee_id.toLowerCase());
-        return `<span class="p ${req ? "req" : ""}">${esc(r.name)}${r.cross_station ? ' <span class="x" title="跨站支援">⇄</span>' : ""}</span>`;
+        return `<span class="p ${req ? "req" : ""}">${esc(r.name)}${r.cross_station ? ' <span class="x" title="Cross-station assignment">⇄</span>' : ""}</span>`;
       }).join("");
       return `<td>${people}</td>`;
     }).join("");
     lines.push(`<tr><th>${u.id}<br><span style="font-weight:400;color:var(--muted)">${SHIFT[sh]}</span></th>${tds}</tr>`);
   }
-  const wd = ["一", "二", "三", "四", "五", "六", "日"];
+  const wd = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const head = dates.map((dt) => { const x = new Date(dt + "T00:00:00");
-    return `<th>${dt.slice(5)}<br><span style="font-weight:400;color:var(--muted)">週${wd[(x.getDay() + 6) % 7]}</span></th>`; }).join("");
-  const tabs = weeks.map((_, i) => `<button data-w="${i}" class="${i === week ? "on" : ""}">第 ${i + 1} 週</button>`).join("");
+    return `<th>${dt.slice(5)}<br><span style="font-weight:400;color:var(--muted)">${wd[(x.getDay() + 6) % 7]}</span></th>`; }).join("");
+  const tabs = weeks.map((_, i) => `<button data-w="${i}" class="${i === week ? "on" : ""}">Week ${i + 1}</button>`).join("");
   const all = [...d.violations, ...d.request_violations];
   const checker = d.ok
-    ? `<div class="notice ok checker"><b>✓ checker 通過</b>硬性規則（人力、資格、請假、工時、休息）0 違反；已確認的約束 0 違反。
-       覆蓋率 ${(d.coverage * 100).toFixed(1)}%。跨站支援 ${d.cross_station} 班（實際流程需另由跨站核准者核准）。</div>`
-    : `<div class="notice bad checker"><b>✗ checker 未通過：${all.length} 項違反，此草稿不能核准</b>
-       <ul>${all.slice(0, 12).map((v) => `<li>${esc(v.code)}：${esc(v.detail)}${v.employee_id ? `（${esc(v.employee_id)}）` : ""}</li>`).join("")}</ul></div>`;
+    ? `<div class="notice ok checker"><b>✓ Checker passed</b>Hard rules (staffing, certifications, leave, hours, rest): 0 violations; confirmed constraints: 0 violations.
+       Coverage ${(d.coverage * 100).toFixed(1)}%. Cross-station assignments: ${d.cross_station} (in the full workflow these need a cross-station approver).</div>`
+    : `<div class="notice bad checker"><b>✗ Checker failed: ${all.length} violation(s). This draft cannot be approved.</b>
+       <ul>${all.slice(0, 12).map((v) => `<li>${esc(v.code)}: ${esc(v.detail)}${v.employee_id ? ` (${esc(v.employee_id)})` : ""}</li>`).join("")}</ul></div>`;
   $("draftOut").innerHTML = `${checker}
-    <div class="row"><span class="examples">黃底 = 本次確認約束涉及的員工；⇄ = 跨站支援。求解器：${esc(d.solver_status)}</span></div>
+    <div class="row"><span class="examples">Yellow = employees in this round's confirmed constraints; ⇄ = cross-station assignment. Solver: ${esc(d.solver_status)}</span></div>
     <div class="weeks">${tabs}</div>
-    <div class="table-wrap"><table><thead><tr><th>Unit / 班次</th>${head}</tr></thead><tbody>${lines.join("")}</tbody></table></div>`;
+    <div class="table-wrap"><table><thead><tr><th>Unit / shift</th>${head}</tr></thead><tbody>${lines.join("")}</tbody></table></div>`;
   $("draftOut").querySelectorAll("[data-w]").forEach((b) => b.onclick = () => { week = +b.dataset.w; renderDraft(); });
 }
 
@@ -370,11 +370,11 @@ function renderPublish() {
   $("approver").disabled = S.state !== "SCHEDULE_DRAFTED";
   let html = "";
   if (S.approver && ["APPROVED", "PUBLISHED"].includes(S.state))
-    html += `<div class="notice info" style="margin-top:12px">已由 <b style="display:inline">${esc(S.approver)}</b> 人工核准。</div>`;
+    html += `<div class="notice info" style="margin-top:12px">Approved by <b style="display:inline">${esc(S.approver)}</b> (human approval).</div>`;
   if (S.state === "PUBLISHED")
-    html += `<div class="published">✓ 排班已發布<small>經 checker 通過並由 ${esc(S.approver)} 核准。</small></div>`;
+    html += `<div class="published">✓ Roster published<small>Passed the checker and approved by ${esc(S.approver)}.</small></div>`;
   else if (publishMsg && publishMsg.kind === "stop")
-    html += `<div class="stop">⛔ 已擋下：需要人工核准<small>${esc(publishMsg.text)}</small></div>`;
+    html += `<div class="stop">⛔ Blocked: human approval required<small>${esc(publishMsg.text)}</small></div>`;
   else if (publishMsg && publishMsg.kind === "warn")
     html += `<div class="notice bad" style="margin-top:12px">${esc(publishMsg.text)}</div>`;
   $("publishOut").innerHTML = html;
@@ -385,12 +385,12 @@ async function renderAudit() {
   const items = (data.entries || []).slice().reverse().map((e) => {
     const good = e.result === "ok";
     return `<li><span class="t">${esc(e.ts.slice(11))}</span> · ${esc(ACTION_LABEL[e.action] || e.action)}
-      <span class="r ${good ? "good" : "bad"}">${good ? "成功" : "拒絕 " + esc(e.result)}</span><br>
+      <span class="r ${good ? "good" : "bad"}">${good ? "OK" : "Refused " + esc(e.result)}</span><br>
       ${esc(e.from_state)} → ${esc(e.to_state)} · ${esc(e.actor)}
-      ${e.request_source ? `<br><span class="t">${e.request_source === "preset" ? "預先計算" : "現場解析"}${(e.request_employees || []).length ? " · " + e.request_employees.map(esc).join(", ") : ""}</span>` : ""}
+      ${e.request_source ? `<br><span class="t">${e.request_source === "preset" ? "Pre-computed" : "Parsed live"}${(e.request_employees || []).length ? " · " + e.request_employees.map(esc).join(", ") : ""}</span>` : ""}
       ${e.detail && !good ? `<br><span class="t">${esc(e.detail)}</span>` : ""}</li>`;
   });
-  $("audit").innerHTML = items.join("") || '<li class="t">尚無紀錄</li>';
+  $("audit").innerHTML = items.join("") || '<li class="t">No entries yet</li>';
 }
 
 function render() {
@@ -410,8 +410,8 @@ function showTab(name) {
 
 function renderOriginTag() {
   if (!origin) { $("originTag").innerHTML = ""; return; }
-  const kind = origin.preset_id ? '<span class="badge b-preset">預先計算</span>' : '<span class="badge b-live">現場解析</span>';
-  $("originTag").innerHTML = `來源：${esc(origin.name)} ${kind}（修改句子後即視為現場解析）`;
+  const kind = origin.preset_id ? '<span class="badge b-preset">Pre-computed</span>' : '<span class="badge b-live">Parsed live</span>';
+  $("originTag").innerHTML = `Source: ${esc(origin.name)} ${kind} (editing the sentence makes it a live request)`;
 }
 
 function fillRequest(employeeId, sentence, presetId) {
@@ -424,27 +424,27 @@ function fillRequest(employeeId, sentence, presetId) {
 async function loadPeople() {
   const { data } = await api("/api/employees");
   people = data;
-  $("peopleMeta").textContent = `共 ${data.count} 位員工（合成資料）· 排班期間 ${data.period.start} ～ ${data.period.end}` +
-    (data.loaded ? " · 已載入示範情境" : " · 尚未載入示範情境");
+  $("peopleMeta").textContent = `${data.count} employees (synthetic data) · roster period ${data.period.start} to ${data.period.end}` +
+    (data.loaded ? " · demo scenario loaded" : " · demo scenario not loaded");
   $("staff").innerHTML = data.employees.map((e) => {
     const src = e.source_label ? `<span class="badge src ${e.source === "preset" ? "b-preset" : "b-live"}">${esc(e.source_label)}</span>` : "";
     const summary = e.summary ? `<div style="margin-top:2px">${esc(e.summary)}</div>` : "";
     const canFill = e.sentence && ["DRAFT_INPUT", "PARSED"].includes(S ? S.state : "DRAFT_INPUT");
-    const btn = e.sentence ? `<button data-fill="${esc(e.id)}" ${canFill ? "" : "disabled"}>填入</button>` : "";
+    const btn = e.sentence ? `<button data-fill="${esc(e.id)}" ${canFill ? "" : "disabled"}>Fill in</button>` : "";
     const cls = e.kind === "live_slot" ? "slot" : e.kind === "preset" ? "hasreq" : "";
     return `<tr class="${cls}"><td><b>${esc(e.name)}</b></td><td>${esc(e.id)}</td><td>Station ${esc(e.home_station)}</td>
-      <td>${e.cert_labels.map(esc).join("、")}</td>
+      <td>${e.cert_labels.map(esc).join(", ")}</td>
       <td><span class="badge ${STATUS_CLASS[e.status] || ""}">${esc(e.status_label)}</span>${src}${summary}</td><td>${btn}</td></tr>`;
   }).join("");
   $("staff").querySelectorAll("[data-fill]").forEach((b) => b.onclick = () => {
     const e = data.employees.find((x) => x.id === b.dataset.fill);
     fillRequest(e.id, e.sentence, e.preset_id);
   });
-  $("notesWrap").innerHTML = data.live.length ? `<details class="notes"><summary>講者備忘：現場示範的兩位（點開）</summary>
-    ${data.live.map((l, i) => `<div class="note-item"><b>${i + 1}. ${esc(l.name)}（${esc(l.employee_id)}）</b> — ${esc(l.purpose)}<br>
-      建議句：<code class="linkish" data-live="${esc(l.employee_id)}" data-s="${esc(l.sentence)}">${esc(l.sentence)}</code><br>
-      備用句：<code class="linkish" data-live="${esc(l.employee_id)}" data-s="${esc(l.backup)}">${esc(l.backup)}</code><br>
-      <span class="examples">預期：${esc(l.expected)}</span></div>`).join("")}</details>` : "";
+  $("notesWrap").innerHTML = data.live.length ? `<details class="notes"><summary>Presenter notes: the two live-demo employees (click to open)</summary>
+    ${data.live.map((l, i) => `<div class="note-item"><b>${i + 1}. ${esc(l.name)} (${esc(l.employee_id)})</b> — ${esc(l.purpose)}<br>
+      Suggested: <code class="linkish" data-live="${esc(l.employee_id)}" data-s="${esc(l.sentence)}">${esc(l.sentence)}</code><br>
+      Backup: <code class="linkish" data-live="${esc(l.employee_id)}" data-s="${esc(l.backup)}">${esc(l.backup)}</code><br>
+      <span class="examples">Expected: ${esc(l.expected)}</span></div>`).join("")}</details>` : "";
   $("notesWrap").querySelectorAll("[data-live]").forEach((c) => c.onclick = () => fillRequest(c.dataset.live, c.dataset.s, null));
   $("btnLoadDemo").disabled = !(S && ["DRAFT_INPUT", "CANCELLED", "PUBLISHED"].includes(S.state));
 }
@@ -456,7 +456,7 @@ async function refresh() {
 
 function after({ status, data }) {
   if (data.state) S = data.state;
-  if (status >= 400 && status !== 403) showError(data.error || `錯誤 ${status}`);
+  if (status >= 400 && status !== 403) showError(data.error || `Error ${status}`);
   else showError(null);
   render(); renderAudit(); loadPeople();
   return { status, data };
@@ -464,11 +464,11 @@ function after({ status, data }) {
 
 $("btnParse").onclick = async () => {
   const text = $("text").value.trim();
-  if (!text) { showError("請先輸入一句排班需求。"); return; }
+  if (!text) { showError("Enter a scheduling request first."); return; }
   $("parseBusy").classList.remove("hidden"); $("btnParse").disabled = true;
   publishMsg = null;
   try {
-    const r = await api("/api/parse", { text, actor: "主管（demo）",
+    const r = await api("/api/parse", { text, actor: "Supervisor (demo)",
       employee_id: origin ? origin.employee_id : null, preset_id: origin ? origin.preset_id : null });
     if (r.data.result) { lastParse = r.data.result; lastOrigin = { ...r.data.origin, preset_match: r.data.preset_match }; }
     after(r);
@@ -478,16 +478,16 @@ $("btnParse").onclick = async () => {
 $("btnConfirm").onclick = async () => {
   const selected = [...document.querySelectorAll("#parseOut input[type=checkbox]")]
     .filter((b) => b.checked).map((b) => +b.dataset.i);
-  after(await api("/api/confirm", { selected, actor: "主管（demo）" }));
+  after(await api("/api/confirm", { selected, actor: "Supervisor (demo)" }));
 };
 
 $("btnDraft").onclick = async () => {
   $("draftBusy").classList.remove("hidden"); $("btnDraft").disabled = true;
   try {
-    const r = await api("/api/draft", { actor: "主管（demo）" });
+    const r = await api("/api/draft", { actor: "Supervisor (demo)" });
     if (r.status === 200 && r.data.message) {
       $("draftOut").dataset.keep = "1";
-      $("draftOut").innerHTML = `<div class="notice bad"><b>沒有可行的排班（${esc(r.data.solver_status)}）</b>${esc(r.data.message)}</div>`;
+      $("draftOut").innerHTML = `<div class="notice bad"><b>No feasible roster (${esc(r.data.solver_status)})</b>${esc(r.data.message)}</div>`;
     }
     week = 0; after(r);
   } finally { $("draftBusy").classList.add("hidden"); render(); }
@@ -500,24 +500,24 @@ $("btnApprove").onclick = async () => {
 };
 
 $("btnPublish").onclick = async () => {
-  const r = await api("/api/publish", { actor: "主管（demo）" });
+  const r = await api("/api/publish", { actor: "Supervisor (demo)" });
   if (r.status === 403) publishMsg = { kind: "stop", text: r.data.error };
   else if (r.status !== 200) publishMsg = { kind: "warn", text: r.data.error };
   else publishMsg = null;
   after(r);
 };
 
-const cancel = async () => { publishMsg = null; after(await api("/api/cancel", { actor: "主管（demo）" })); };
+const cancel = async () => { publishMsg = null; after(await api("/api/cancel", { actor: "Supervisor (demo)" })); };
 $("btnCancel").onclick = cancel;
 $("btnCancel2").onclick = cancel;
 $("btnReset").onclick = async () => {
   publishMsg = null; lastParse = null; lastOrigin = null; origin = null; renderOriginTag(); $("text").value = ""; $("draftOut").innerHTML = "";
-  after(await api("/api/reset", { actor: "主管（demo）" }));
+  after(await api("/api/reset", { actor: "Supervisor (demo)" }));
 };
 $("btnLoadDemo").onclick = async () => {
   origin = null; renderOriginTag(); lastParse = null; lastOrigin = null; publishMsg = null;
   $("text").value = ""; $("draftOut").innerHTML = "";
-  after(await api("/api/demo/load", { actor: "主管（demo）" }));
+  after(await api("/api/demo/load", { actor: "Supervisor (demo)" }));
 };
 $("tabPeople").onclick = () => showTab("people");
 $("tabFlow").onclick = () => showTab("flow");

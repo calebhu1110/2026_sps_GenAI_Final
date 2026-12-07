@@ -138,7 +138,7 @@ def test_publish_before_approval_is_403(tmp_path, solved, steps):
     before = state(client)
     response = client.post("/api/publish", json={"actor": "Sup Lin"})
     assert response.status_code == 403
-    assert "需要人工核准" in response.json()["error"]
+    assert "Human approval required before publishing" in response.json()["error"]
     assert state(client) == before
     last = audit_lines(tmp_path)[-1]
     assert (last["action"], last["result"], last["to_state"]) == ("publish", "403", before)
@@ -225,7 +225,7 @@ def test_backend_down_is_503_and_invalid_output_is_502(tmp_path, solved):
     down = client.post("/api/parse", json={"text": "down"})
     assert down.status_code == 503 and "Ollama" in down.json()["error"]
     junk = client.post("/api/parse", json={"text": "junk"})
-    assert junk.status_code == 502 and "格式無效" in junk.json()["error"]
+    assert junk.status_code == 502 and "output format is invalid" in junk.json()["error"]
     assert state(client) == "DRAFT_INPUT"
     assert [e["result"] for e in audit_lines(tmp_path)] == ["503", "502"]
 
@@ -279,7 +279,7 @@ def test_unknown_employee_is_422_and_never_reaches_the_solver(tmp_path, solved):
     client.post("/api/parse", json={"text": text})
     client.post("/api/confirm", json={"selected": [0]})
     response = client.post("/api/draft", json={})
-    assert response.status_code == 422 and "找不到員工" in response.json()["error"]
+    assert response.status_code == 422 and "No employee named" in response.json()["error"]
     assert drafter.calls == [] and state(client) == "CONFIRMED"
 
 
@@ -314,7 +314,7 @@ def test_infeasible_draft_stays_confirmed(tmp_path, solved):
     client.post("/api/parse", json={"text": PIN_TEXT})
     client.post("/api/confirm", json={"selected": [0]})
     body = client.post("/api/draft", json={}).json()
-    assert body["solver_status"] == "infeasible" and "不會放寬規則" in body["message"]
+    assert body["solver_status"] == "infeasible" and "will not relax any rule" in body["message"]
     assert state(client) == "CONFIRMED"
 
 

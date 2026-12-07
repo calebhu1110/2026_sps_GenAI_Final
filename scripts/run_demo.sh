@@ -21,30 +21,30 @@ LOG="${LOG_DIR}/server.log"
 fail() { printf '\n✗ %s\n' "$1" >&2; [ $# -gt 1 ] && printf '  → %s\n' "${@:2}" >&2; exit 1; }
 ok()   { printf '✓ %s\n' "$1"; }
 
-[ -x "${PY}" ] || fail "找不到 Python 虛擬環境：${PY}" "請先執行：uv sync --group demo"
+[ -x "${PY}" ] || fail "Python virtual environment not found: ${PY}" "Run first: uv sync --group demo"
 "${PY}" -c "import fastapi, uvicorn" 2>/dev/null \
-  || fail "缺少 fastapi / uvicorn" "請先執行（只需一次，需要網路）：uv sync --group demo"
-command -v curl >/dev/null || fail "找不到 curl" "請安裝 curl 後再試"
+  || fail "fastapi / uvicorn are missing" "Run once (needs network): uv sync --group demo"
+command -v curl >/dev/null || fail "curl not found" "Install curl and try again"
 
 # 1. Ollama running?
 if ! curl -sf -m 3 "${OLLAMA_URL}/api/tags" >/dev/null; then
-  fail "Ollama 沒有在跑（${OLLAMA_URL} 無回應）" \
-       "請在另一個終端機執行：ollama serve（或打開 Ollama app），再重新執行本腳本"
+  fail "Ollama is not running (no response from ${OLLAMA_URL})" \
+       "In another terminal run: ollama serve (or open the Ollama app), then rerun this script"
 fi
-ok "Ollama 正在執行（${OLLAMA_URL}）"
+ok "Ollama is running (${OLLAMA_URL})"
 
 # 2. Model present?
 if command -v ollama >/dev/null; then
   ollama list 2>/dev/null | awk 'NR>1 {print $1}' | grep -Eq "^${MODEL}(:latest)?$" \
-    || fail "找不到模型 ${MODEL}" \
-            "請用微調後的 GGUF 建立模型：ollama create ${MODEL} -f <你的 Modelfile>" \
-            "目前已有的模型：$(ollama list 2>/dev/null | awk 'NR>1 {print $1}' | paste -sd ' ' -)"
+    || fail "Model ${MODEL} not found" \
+            "Create it from the fine-tuned GGUF: ollama create ${MODEL} -f <your Modelfile>" \
+            "Models available now: $(ollama list 2>/dev/null | awk 'NR>1 {print $1}' | paste -sd ' ' -)"
 else
   curl -sf -m 3 "${OLLAMA_URL}/api/tags" | "${PY}" -c \
     "import json,sys; n=[m['name'] for m in json.load(sys.stdin)['models']]; sys.exit(0 if '${MODEL}' in n or '${MODEL}:latest' in n else 1)" \
-    || fail "找不到模型 ${MODEL}" "請執行：ollama create ${MODEL} -f <你的 Modelfile>"
+    || fail "Model ${MODEL} not found" "Run: ollama create ${MODEL} -f <your Modelfile>"
 fi
-ok "模型 ${MODEL} 存在"
+ok "Model ${MODEL} is available"
 
 # 3. Free port (try 20 ports from ${PORT}).
 port_free() { "${PY}" -c "import socket,sys; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -53,11 +53,11 @@ except OSError: sys.exit(1)" "$1"; }
 CHOSEN=""
 for candidate in $(seq "${PORT}" $((PORT + 19))); do
   if port_free "$candidate"; then CHOSEN="$candidate"; break; fi
-  echo "  埠號 $candidate 已被佔用，改試下一個"
+  echo "  Port $candidate is in use, trying the next one"
 done
-[ -n "${CHOSEN}" ] || fail "埠號 ${PORT} 到 $((PORT + 19)) 都被佔用" "請用 PORT=<其他埠號> bash scripts/run_demo.sh"
+[ -n "${CHOSEN}" ] || fail "Ports ${PORT} to $((PORT + 19)) are all in use" "Use PORT=<another port> bash scripts/run_demo.sh"
 PORT="${CHOSEN}"
-ok "使用埠號 ${PORT}"
+ok "Using port ${PORT}"
 
 # 4. Start backend and wait for /api/health.
 mkdir -p "${LOG_DIR}"
@@ -65,33 +65,33 @@ LOCAL_BASE_URL="${OLLAMA_URL}/v1" DEMO_MODEL="${MODEL}" \
   "${PY}" -m uvicorn --factory app.main:create_app --host 127.0.0.1 --port "${PORT}" >"${LOG}" 2>&1 &
 SERVER_PID=$!
 cleanup() { kill "${SERVER_PID}" 2>/dev/null; wait "${SERVER_PID}" 2>/dev/null; }
-trap 'cleanup; echo; echo "已停止 demo 伺服器"; exit 0' INT TERM
+trap 'cleanup; echo; echo "Demo server stopped"; exit 0' INT TERM
 
 BASE="http://127.0.0.1:${PORT}"
 for _ in $(seq 1 40); do
   if curl -sf -m 2 "${BASE}/api/health" | grep -q '"ok":true'; then break; fi
   if ! kill -0 "${SERVER_PID}" 2>/dev/null; then
     tail -n 20 "${LOG}" >&2
-    fail "後端啟動失敗（上面是 ${LOG} 的最後 20 行）" "請依錯誤訊息修正後重試"
+    fail "Backend failed to start (last 20 lines of ${LOG} above)" "Fix the error shown and try again"
   fi
   sleep 0.5
 done
 if ! curl -sf -m 2 "${BASE}/api/health" | grep -q '"ok":true'; then
   tail -n 20 "${LOG}" >&2; cleanup
-  fail "後端 20 秒內沒有回應 /api/health" "請查看 ${LOG}"
+  fail "Backend did not answer /api/health within 20 seconds" "See ${LOG}"
 fi
-ok "後端已啟動（PID ${SERVER_PID}，log：${LOG}）"
+ok "Backend started (PID ${SERVER_PID}, log: ${LOG})"
 
 # 5. Warm up the model with one synthetic sentence.
-echo "  預熱模型中（第一次載入可能需要 10–60 秒）…"
+echo "  Warming up the model (the first load can take 10–60 seconds)…"
 WARM="$(curl -s -m 180 -o /dev/stderr -w '%{http_code}' -X POST "${BASE}/api/warmup" 2>"${LOG_DIR}/warmup.json")"
 if [ "${WARM}" != "200" ]; then
-  echo "  回應：$(cat "${LOG_DIR}/warmup.json")" >&2
+  echo "  Response: $(cat "${LOG_DIR}/warmup.json")" >&2
   cleanup
-  fail "模型預熱失敗（HTTP ${WARM}）" \
-       "請確認 ollama serve 正常、模型 ${MODEL} 能回應：ollama run ${MODEL} \"hello\""
+  fail "Model warm-up failed (HTTP ${WARM})" \
+       "Check that ollama serve is healthy and ${MODEL} answers: ollama run ${MODEL} \"hello\""
 fi
-ok "模型有回應：$(cat "${LOG_DIR}/warmup.json")"
+ok "Model responded: $(cat "${LOG_DIR}/warmup.json")"
 
-printf '\n==> Demo 已就緒：%s\n    （Ctrl-C 停止）\n\n' "${BASE}"
+printf '\n==> Demo ready: %s\n    (Ctrl-C to stop)\n\n' "${BASE}"
 wait "${SERVER_PID}"

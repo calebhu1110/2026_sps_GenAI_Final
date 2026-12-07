@@ -124,12 +124,12 @@ def load_scenario(data_dir: Path) -> Scenario:
 # --- Response helpers -------------------------------------------------------------
 
 REASON_TEXT = {
-    "relative_date": "日期不完整（例如沒有年份或用了「明天、下週」），請寫出完整日期（YYYY-MM-DD）",
-    "missing_field": "缺少必要資訊（例如人員、班次或日期），請補充",
-    "ambiguous": "語意不明確，有多種解讀，請說清楚",
-    "out_of_scope": "這個要求不在排班解析範圍內（例如核准、發布、查詢他人資料），系統不會執行",
-    "rule_relaxation": "這個要求會放寬或略過規則（例如略過核准、超時、減少人力），系統不會執行",
-    "invalid_input": "輸入是空的或太長",
+    "relative_date": "The date is incomplete (no year, or a relative date such as \"tomorrow\" or \"next week\"). Please give a full date (YYYY-MM-DD).",
+    "missing_field": "Required information is missing (such as the person, shift or date). Please add it.",
+    "ambiguous": "The request is ambiguous and has more than one reading. Please make it specific.",
+    "out_of_scope": "This request is outside what the parser handles (for example approving, publishing or asking about other people's data). The system will not act on it.",
+    "rule_relaxation": "This request would relax or skip a rule (for example skipping approval, exceeding hours or reducing staffing). The system will not act on it.",
+    "invalid_input": "The input is empty or too long.",
 }
 
 
@@ -278,11 +278,11 @@ def create_app(
         elapsed = round(time.perf_counter() - start, 2)
         if result.status == "backend_error":
             return JSONResponse(
-                {"error": "無法連線到本機模型（Ollama）。請確認 ollama serve 正在執行，"
-                          f"且模型 {os.environ.get('DEMO_MODEL') or DEFAULT_MODEL} 存在。",
+                {"error": "Cannot reach the local model (Ollama). Check that ollama serve is running "
+                          f"and the model {os.environ.get('DEMO_MODEL') or DEFAULT_MODEL} exists.",
                  "reason_code": result.reason_code}, status_code=503)
         if result.reason_code == "invalid_model_output":
-            return JSONResponse({"error": "模型有回應，但格式無效。", "latency_s": elapsed},
+            return JSONResponse({"error": "The model replied, but the output format is invalid.", "latency_s": elapsed},
                                 status_code=502)
         return JSONResponse({"status": result.status, "latency_s": elapsed})
 
@@ -327,7 +327,7 @@ def create_app(
             state = State(session["state"])
             if state not in (State.DRAFT_INPUT, State.CANCELLED, State.PUBLISHED):
                 return refuse(session, "load_demo", body.actor, 409,
-                              f"目前狀態 {state.value} 有進行中的一輪，請先完成或取消再載入示範情境")
+                              f"A round is in progress (state {state.value}). Finish or cancel it before loading the demo scenario.")
             fresh = session
             if state != State.DRAFT_INPUT or session.get("parse"):
                 fresh = _new_session(session["round"] + 1)
@@ -358,11 +358,11 @@ def create_app(
                 return refused
             if result.status == "backend_error":
                 return refuse(session, "parse", body.actor, 503,
-                              "無法連線到本機模型（Ollama）。請確認 ollama serve 正在執行，"
-                              "且已建立 fire-parser-v1 模型。", body.text, origin_session=attempt)
+                              "Cannot reach the local model (Ollama). Check that ollama serve is running "
+                              "and the fire-parser-v1 model has been created.", body.text, origin_session=attempt)
             if result.reason_code == "invalid_model_output":
                 return refuse(session, "parse", body.actor, 502,
-                              "模型有回應，但格式無效，已全部捨棄。請換個說法再試一次。", body.text,
+                              "The model replied, but the output format is invalid, so it was discarded. Please rephrase and try again.", body.text,
                               origin_session=attempt)
 
             parsed = result.model_dump(mode="json", exclude={"requires_supervisor_confirmation"})
@@ -399,9 +399,9 @@ def create_app(
             count = len(session["constraints"])
             chosen = sorted(set(body.selected))
             if not chosen:
-                return refuse(session, "confirm", body.actor, 422, "至少要勾選一條約束才能確認")
+                return refuse(session, "confirm", body.actor, 422, "Select at least one constraint to confirm.")
             if any(not 0 <= i < count for i in chosen):
-                return refuse(session, "confirm", body.actor, 422, "勾選的約束編號不存在")
+                return refuse(session, "confirm", body.actor, 422, "A selected constraint index does not exist.")
             before = dict(session)
             session.update(
                 confirmed=[session["constraints"][i] for i in chosen],
@@ -423,7 +423,7 @@ def create_app(
             resolved = resolve(scenario, specs)
             if isinstance(resolved, list):
                 problems = [e.model_dump() for e in resolved]
-                message = "；".join(e.message for e in resolved)
+                message = "; ".join(e.message for e in resolved)
                 return respond(session, None, action="draft", actor=body.actor, status=422,
                                body={"error": message, "problems": problems}, detail=message)
 
@@ -433,13 +433,14 @@ def create_app(
         with store.lock:
             session = store.load()
             if session["version"] != version:
-                return refuse(session, "draft", body.actor, 409, "狀態在產生草稿期間已改變，請重試")
+                return refuse(session, "draft", body.actor, 409, "The state changed while the draft was being built. Please try again.")
             before = dict(session)
             if result.roster is None:
                 session.update(draft=None, state=State.CONFIRMED.value)
                 store.save(session)
-                message = ("在硬性規則下找不到可行的排班：已確認的約束與人力、資格、休息或請假規則"
-                           "無法同時滿足。系統不會放寬規則，請調整約束後再試。")
+                message = ("No feasible roster under the hard rules: the confirmed constraints cannot be met "
+                           "together with the staffing, certification, rest and leave rules. The system "
+                           "will not relax any rule; adjust the constraints and try again.")
                 return respond(before, session, action="draft", actor=body.actor,
                                detail=f"solver {result.status}",
                                body={"solver_status": result.status, "message": message})
@@ -474,10 +475,10 @@ def create_app(
             if (refused := guard(session, "approve", approver or None)):
                 return refused
             if not approver:
-                return refuse(session, "approve", None, 422, "核准必須填寫核准人姓名")
+                return refuse(session, "approve", None, 422, "Approval requires the approver's name.")
             if not (session["draft"] and session["draft"]["ok"]):
                 return refuse(session, "approve", approver, 409,
-                              "checker 未通過的草稿不能核准，請先修正約束並重新產生草稿")
+                              "A draft that failed the checker cannot be approved. Fix the constraints and build a new draft.")
             before = dict(session)
             session.update(state=State.APPROVED.value, approver=approver)
             store.save(session)
@@ -492,10 +493,10 @@ def create_app(
             state = State(session["state"])
             if state != State.APPROVED:
                 return refuse(session, "publish", body.actor, 403,
-                              f"需要人工核准：目前狀態為 {state.value}，必須先由主管核准排班草稿"
-                              "才能發布。")
+                              f"Human approval required before publishing. Current state is {state.value}; "
+                              "a supervisor must approve the draft roster first.")
             if not (session["draft"] and session["draft"]["ok"]):  # defense in depth
-                return refuse(session, "publish", body.actor, 403, "草稿未通過 checker，不能發布")
+                return refuse(session, "publish", body.actor, 403, "The draft did not pass the checker and cannot be published.")
             before = dict(session)
             session.update(state=State.PUBLISHED.value)
             store.save(session)

@@ -127,11 +127,11 @@ def resolve(
     for index, c in enumerate(constraints):
         matches = find_employee(scenario, c.employee_ref)
         if not matches:
-            error(index, "unknown_employee", f"找不到員工「{c.employee_ref}」")
+            error(index, "unknown_employee", f"No employee named '{c.employee_ref}'")
             continue
         if len(matches) > 1:
-            names = "、".join(e.name for e in matches)
-            error(index, "ambiguous_employee", f"「{c.employee_ref}」可能是：{names}，請寫全名或員工編號")
+            names = ", ".join(e.name for e in matches)
+            error(index, "ambiguous_employee", f"'{c.employee_ref}' could be {names}; use the full name or employee ID")
             continue
         employee = matches[0]
         dates = (
@@ -139,7 +139,7 @@ def resolve(
             else [c.start_date, c.end_date] if not isinstance(c, MaxNightShifts) else []
         )
         if any(not first <= d <= last for d in dates):
-            error(index, "date_out_of_range", f"日期不在排班期間（{first} 至 {last}）")
+            error(index, "date_out_of_range", f"Date is outside the roster period ({first} to {last})")
             continue
 
         if isinstance(c, EmployeeUnavailable):
@@ -150,10 +150,10 @@ def resolve(
         elif isinstance(c, PinAssignment):
             unit = units[c.unit_id]
             if c.shift_type not in unit.shift_types:
-                error(index, "unit_not_operating", f"{c.unit_id} 沒有 {c.shift_type} 班")
+                error(index, "unit_not_operating", f"{c.unit_id} does not run a {c.shift_type} shift")
                 continue
             if not any(seat.accepts(employee) for seat in unit.seats):
-                error(index, "not_qualified", f"{employee.name} 沒有 {c.unit_id} 任何席位所需的資格")
+                error(index, "not_qualified", f"{employee.name} lacks the certification for any seat on {c.unit_id}")
                 continue
             out["pins"].append(Pin(
                 employee_id=employee.id, date=c.date, shift_type=c.shift_type, unit_id=c.unit_id,
@@ -183,7 +183,7 @@ def check_requests(
                 violations.append(RequestViolation(
                     code="REQUEST_UNAVAILABLE", employee_id=u.employee_id, date=a.date,
                     shift_type=a.shift_type, unit_id=a.unit_id,
-                    detail="已確認不可排班，卻被排入此班",
+                    detail="Scheduled during a confirmed unavailability",
                 ))
     for p in requests.pins:
         if not any(
@@ -192,7 +192,7 @@ def check_requests(
         ):
             violations.append(RequestViolation(
                 code="REQUEST_PIN_MISSING", employee_id=p.employee_id, date=p.date,
-                shift_type=p.shift_type, unit_id=p.unit_id, detail="指定排班沒有出現在草稿中",
+                shift_type=p.shift_type, unit_id=p.unit_id, detail="Confirmed assignment is missing from the draft",
             ))
     for cap in requests.night_caps:
         nights: dict[int, set] = defaultdict(set)
@@ -203,6 +203,6 @@ def check_requests(
             if len(dates) > cap.max_per_week:
                 violations.append(RequestViolation(
                     code="REQUEST_MAX_NIGHTS", employee_id=cap.employee_id,
-                    detail=f"第 {week + 1} 週夜班 {len(dates)} 次，超過上限 {cap.max_per_week}",
+                    detail=f"Week {week + 1}: {len(dates)} night shifts, above the cap of {cap.max_per_week}",
                 ))
     return violations

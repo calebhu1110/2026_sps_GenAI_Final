@@ -50,7 +50,7 @@ STEPS: tuple[State, ...] = (
 
 class IllegalTransition(Exception):
     def __init__(self, state: State, action: str) -> None:
-        super().__init__(f"不能在狀態 {state} 執行「{action}」")
+        super().__init__(f"Cannot {action} in state {state}")
         self.state = state
         self.action = action
 

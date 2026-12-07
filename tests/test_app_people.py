@@ -60,7 +60,7 @@ def test_load_demo_shows_presets_and_live_slots(client):
     presets = [e for e in r.values() if e["status"] == "preset_ready"]
     slots = [e for e in r.values() if e["status"] == "live_slot"]
     assert 5 <= len(presets) <= 8 and len(slots) == 2
-    assert all(e["source_label"] == "預先計算" and e["sentence"] for e in presets)
+    assert all(e["source_label"] == "Pre-computed" and e["sentence"] for e in presets)
     types = {c["type"] for p in DEMO["presets"] for c in p["expected"]["constraints"]}
     assert types == {"employee_unavailable", "max_night_shifts", "pin_assignment", "shift_preference"}
     assert len(c.get("/api/employees").json()["live"]) == 2
@@ -72,9 +72,9 @@ def test_preset_click_parse_is_audited_as_preset_and_status_moves(client):
     body = c.post("/api/parse", json={"text": PRESET["sentence"], "employee_id": PRESET["employee_id"],
                                        "preset_id": PRESET["id"]}).json()
     assert body["origin"]["source"] == "preset" and body["preset_match"] is True
-    assert rows(c)[PRESET["employee_id"]]["status_label"] == "待確認"
+    assert rows(c)[PRESET["employee_id"]]["status_label"] == "Awaiting confirmation"
     c.post("/api/confirm", json={"selected": [0]})
-    assert rows(c)[PRESET["employee_id"]]["status_label"] == "已確認"
+    assert rows(c)[PRESET["employee_id"]]["status_label"] == "Confirmed"
     log = [json.loads(l) for l in (path / "audit.jsonl").read_text().splitlines()]
     assert log[-1]["request_source"] == "preset" and PRESET["employee_id"] in log[-1]["request_employees"]
 
@@ -96,7 +96,7 @@ def test_blocked_live_request_is_rejected_and_marked(client):
     body = c.post("/api/parse", json={"text": LIVE_BLOCK["sentence"],
                                        "employee_id": LIVE_BLOCK["employee_id"]}).json()
     assert body["result"]["status"] == "rejected" and body["result"]["constraints"] == []
-    assert rows(c)[LIVE_BLOCK["employee_id"]]["status_label"] == "已拒絕"
+    assert rows(c)[LIVE_BLOCK["employee_id"]]["status_label"] == "Rejected"
     last = json.loads((path / "audit.jsonl").read_text().splitlines()[-1])
     assert last["request_source"] == "live" and last["request_employees"] == [LIVE_BLOCK["employee_id"]]
 

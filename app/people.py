@@ -19,25 +19,25 @@ from core.models import Scenario
 DEMO_SCENARIO_PATH = Path(__file__).resolve().parent / "demo_scenario.json"
 
 CERT_LABEL = {
-    "captain": "隊長", "driver_operator": "駕駛／操作員", "firefighter": "消防員",
+    "captain": "Captain", "driver_operator": "Driver/Operator", "firefighter": "Firefighter",
     "emt": "EMT", "paramedic": "Paramedic",
 }
 STATUS_LABEL = {
-    "preset_ready": "已有預設需求",
-    "live_slot": "待輸入（現場示範）",
-    "none": "無特別需求",
-    "pending_confirm": "待確認",
-    "not_selected": "未採用",
-    "confirmed": "已確認",
-    "drafted": "已排入草稿",
-    "draft_failed": "草稿未通過 checker",
-    "approved": "已核准",
-    "published": "已發布",
-    "cancelled": "已取消",
-    "rejected": "已拒絕",
-    "needs_clarification": "需補充資料",
+    "preset_ready": "Preset request",
+    "live_slot": "Awaiting live input",
+    "none": "No request",
+    "pending_confirm": "Awaiting confirmation",
+    "not_selected": "Not selected",
+    "confirmed": "Confirmed",
+    "drafted": "In draft roster",
+    "draft_failed": "Draft failed checker",
+    "approved": "Approved",
+    "published": "Published",
+    "cancelled": "Cancelled",
+    "rejected": "Rejected",
+    "needs_clarification": "Needs clarification",
 }
-SOURCE_LABEL = {"preset": "預先計算", "live": "現場解析"}
+SOURCE_LABEL = {"preset": "Pre-computed", "live": "Parsed live"}
 
 
 def load_demo_scenario(path: Path = DEMO_SCENARIO_PATH) -> dict[str, Any]:
@@ -159,17 +159,17 @@ class RequestTracker:
 
 
 def summarize_constraint(c: dict[str, Any]) -> str:
-    shift = {"day": "日班", "night": "夜班", None: "全部班次"}
+    shift = {"day": "day shift", "night": "night shift", None: "all shifts"}
     if c["type"] == "employee_unavailable":
-        span = c["start_date"] if c["start_date"] == c["end_date"] else f"{c['start_date']} ～ {c['end_date'][5:]}"
-        return f"{span} 不可排班（{shift[c.get('shift_type')]}）"
+        span = c["start_date"] if c["start_date"] == c["end_date"] else f"{c['start_date']} to {c['end_date']}"
+        return f"Unavailable {span} ({shift[c.get('shift_type')]})"
     if c["type"] == "shift_preference":
-        verb = "希望避開" if c["kind"] == "avoid" else "偏好"
-        return f"{c['start_date']} ～ {c['end_date'][5:]} {verb}{shift[c['shift_type']]}"
+        verb = "Avoid" if c["kind"] == "avoid" else "Prefer"
+        return f"{verb} {shift[c['shift_type']]}s {c['start_date']} to {c['end_date']}"
     if c["type"] == "pin_assignment":
-        return f"指定 {c['date']} {c['unit_id']} {shift[c['shift_type']]}"
+        return f"Assigned to {c['unit_id']} {shift[c['shift_type']]} on {c['date']}"
     if c["type"] == "max_night_shifts":
-        return f"每週最多 {c['max_per_week']} 個夜班"
+        return f"At most {c['max_per_week']} night shifts per week"
     return c["type"]
 
 
@@ -201,7 +201,7 @@ def employee_rows(
             mine = [c for c in session.get("constraints", [])
                     if [x.id for x in find_employee(scenario, c["employee_ref"])] == [e.id]]
             if mine:
-                summary = "；".join(summarize_constraint(c) for c in mine)
+                summary = "; ".join(summarize_constraint(c) for c in mine)
         rows.append({
             "id": e.id,
             "name": e.name,
