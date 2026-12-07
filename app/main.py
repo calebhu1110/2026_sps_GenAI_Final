@@ -1,14 +1,22 @@
 """Local demo API: parse -> confirm -> draft -> approve -> publish.
 
-    .venv/bin/python -m uvicorn --factory app.main:create_app --host 127.0.0.1 --port 8000
+    .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 The LLM only parses the supervisor's sentence. Whether anything is published
 is decided by the state machine (app.workflow) and the deterministic checkers:
 publishing needs APPROVED, which needs an explicit human approval of a draft
 that passed both `core.checker.check` and `core.constraints.check_requests`.
 
-Everything runs locally with synthetic data (core.datagen seed 0). The parser
-talks only to a local Ollama endpoint; a non-local LOCAL_BASE_URL is refused.
+Everything runs locally with synthetic data (core.datagen seed 0).
+
+PARSER_MODE selects the parser:
+- live (default): fire-parser-v1 on Ollama. The model host must be in
+  ALLOWED_MODEL_HOSTS, and every entry there must be one of PERMITTED_MODEL_HOSTS
+  (localhost, 127.0.0.1, ::1, and the compose service name "ollama"). Any other
+  host is refused, so employee text never leaves this machine or compose network.
+- precomputed: no model. Stored parses from app/precomputed_parses.json (made by
+  scripts/build_precomputed.py with the real fire-parser-v1); other sentences
+  are refused with a clear message.
 """
 
 from __future__ import annotations
@@ -50,7 +58,12 @@ DEFAULT_DATA_DIR = ROOT / "data" / "demo"
 DEFAULT_MODEL = "fire-parser-v1"
 DEFAULT_BASE_URL = "http://localhost:11434/v1"
 WARMUP_SENTENCE = "Kai Hale is unavailable from 2027-01-08 to 2027-01-09."
-_LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+# The only hosts a model may ever run on. ALLOWED_MODEL_HOSTS picks from these.
+PERMITTED_MODEL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "ollama"})
+DEFAULT_ALLOWED_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+PARSER_MODES = ("live", "precomputed")
+PRECOMPUTED_PATH = Path(__file__).resolve().parent / "precomputed_parses.json"
+PRECOMPUTED_MISS = "Precomputed mode: this sentence has no stored parse. Use PARSER_MODE=live."
 _CONSTRAINTS = TypeAdapter(list[ConstraintSpec])
 
 Parser = Callable[[str], ParseResult]
@@ -61,15 +74,83 @@ class DemoConfigError(Exception):
     pass
 
 
+class PrecomputedMiss(Exception):
+    """Precomputed mode has no stored parse for this sentence."""
+
+
+def parser_mode() -> str:
+    mode = (os.environ.get("PARSER_MODE") or "live").strip().lower()
+    if mode not in PARSER_MODES:
+        raise DemoConfigError(f"PARSER_MODE must be one of {', '.join(PARSER_MODES)}, got {mode!r}")
+    return mode
+
+
+def allowed_model_hosts() -> frozenset[str]:
+    """ALLOWED_MODEL_HOSTS (comma-separated), default local only. Every entry
+    must be in PERMITTED_MODEL_HOSTS; the env var can never widen that set."""
+    raw = os.environ.get("ALLOWED_MODEL_HOSTS", "")
+    hosts = frozenset(h.strip().lower() for h in raw.split(",") if h.strip())
+    if not hosts:
+        return DEFAULT_ALLOWED_HOSTS
+    extra = hosts - PERMITTED_MODEL_HOSTS
+    if extra:
+        raise DemoConfigError(
+            f"ALLOWED_MODEL_HOSTS may only list {', '.join(sorted(PERMITTED_MODEL_HOSTS))}; "
+            f"refused: {', '.join(sorted(extra))}"
+        )
+    return hosts
+
+
+def model_base_url() -> str:
+    """LOCAL_BASE_URL, else OLLAMA_URL + /v1, else localhost."""
+    if os.environ.get("LOCAL_BASE_URL"):
+        return os.environ["LOCAL_BASE_URL"]
+    if os.environ.get("OLLAMA_URL"):
+        return os.environ["OLLAMA_URL"].rstrip("/") + "/v1"
+    return DEFAULT_BASE_URL
+
+
+def model_name() -> str:
+    return os.environ.get("DEMO_MODEL") or DEFAULT_MODEL
+
+
 def local_parser() -> Parser:
-    """fire-parser-v1 on the local Ollama, json format mode, rules on."""
-    base_url = os.environ.get("LOCAL_BASE_URL") or DEFAULT_BASE_URL
-    host = urlparse(base_url).hostname
-    if host not in _LOCAL_HOSTS:
-        raise DemoConfigError(f"demo only talks to a local model; LOCAL_BASE_URL host is {host!r}")
-    model = os.environ.get("DEMO_MODEL") or DEFAULT_MODEL
-    backend = LocalBackend(base_url, model, format_mode="json")
+    """fire-parser-v1 on Ollama (allowlisted host only), json format mode, rules on."""
+    base_url = model_base_url()
+    host = (urlparse(base_url).hostname or "").lower()
+    allowed = allowed_model_hosts()
+    if host not in allowed:
+        raise DemoConfigError(
+            f"model host {host!r} is not allowed; allowed hosts: {', '.join(sorted(allowed))}"
+        )
+    backend = LocalBackend(base_url, model_name(), format_mode="json")
     return lambda text: parse_request(text, backend, rules=True)
+
+
+def _normalize_sentence(text: str) -> str:
+    return " ".join(text.split())
+
+
+def load_precomputed(path: Path = PRECOMPUTED_PATH) -> dict[str, ParseResult]:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return {
+        _normalize_sentence(sentence): ParseResult.model_validate(result)
+        for sentence, result in data["parses"].items()
+    }
+
+
+def precomputed_parser(path: Path = PRECOMPUTED_PATH) -> Parser:
+    """Stored fire-parser-v1 results (rules already applied). Exact sentence
+    match, ignoring only runs of whitespace; anything else raises PrecomputedMiss."""
+    table = load_precomputed(path)
+
+    def parse(text: str) -> ParseResult:
+        result = table.get(_normalize_sentence(text))
+        if result is None:
+            raise PrecomputedMiss(PRECOMPUTED_MISS)
+        return result
+
+    return parse
 
 
 def default_drafter() -> Drafter:
@@ -200,6 +281,7 @@ def create_app(
     data_dir: Path | None = None,
     parser: Parser | None = None,
     drafter: Drafter | None = None,
+    mode: str | None = None,
 ) -> FastAPI:
     data_dir = Path(data_dir or os.environ.get("DEMO_DATA_DIR") or DEFAULT_DATA_DIR)
     store = Store(data_dir)
@@ -211,11 +293,21 @@ def create_app(
     app = FastAPI(title="Fire station scheduling demo")
     app.state.parser = parser
     app.state.drafter = drafter or default_drafter()
+    app.state.parser_mode = mode or parser_mode()
+    if app.state.parser_mode == "live":
+        allowed_model_hosts()  # fail at startup on a bad allowlist, not on first parse
 
     def get_parser() -> Parser:
         if app.state.parser is None:
-            app.state.parser = local_parser()
+            app.state.parser = (
+                precomputed_parser() if app.state.parser_mode == "precomputed" else local_parser()
+            )
         return app.state.parser
+
+    def health_body() -> dict:
+        live = app.state.parser_mode == "live"
+        return {"ok": True, "parser_mode": app.state.parser_mode,
+                "model": model_name() if live else None}
 
     def request_origin(session: dict) -> tuple[str | None, list[str]]:
         """The round's request source and the employees it concerns, for audit."""
@@ -263,9 +355,14 @@ def create_app(
     def index() -> FileResponse:
         return FileResponse(STATIC / "index.html")
 
-    @app.get("/api/health")
+    @app.get("/health")
     def health() -> dict:
-        return {"ok": True}
+        """Lightweight liveness check; also shows which parser mode is active."""
+        return health_body()
+
+    @app.get("/api/health")
+    def api_health() -> dict:
+        return health_body()
 
     @app.post("/api/warmup")
     def warmup() -> JSONResponse:
@@ -274,6 +371,8 @@ def create_app(
         try:
             result = get_parser()(WARMUP_SENTENCE)
         except DemoConfigError as error:
+            return JSONResponse({"error": str(error)}, status_code=500)
+        except PrecomputedMiss as error:
             return JSONResponse({"error": str(error)}, status_code=500)
         elapsed = round(time.perf_counter() - start, 2)
         if result.status == "backend_error":
@@ -284,7 +383,8 @@ def create_app(
         if result.reason_code == "invalid_model_output":
             return JSONResponse({"error": "The model replied, but the output format is invalid.", "latency_s": elapsed},
                                 status_code=502)
-        return JSONResponse({"status": result.status, "latency_s": elapsed})
+        return JSONResponse({"status": result.status, "latency_s": elapsed,
+                             "parser_mode": app.state.parser_mode})
 
     @app.get("/api/state")
     def get_state() -> dict:
@@ -350,6 +450,10 @@ def create_app(
         except DemoConfigError as error:
             with store.lock:
                 return refuse(store.load(), "parse", body.actor, 500, str(error), body.text,
+                              origin_session=attempt)
+        except PrecomputedMiss as error:
+            with store.lock:
+                return refuse(store.load(), "parse", body.actor, 422, str(error), body.text,
                               origin_session=attempt)
 
         with store.lock:
@@ -528,3 +632,12 @@ def create_app(
             return respond(session, fresh, action="reset", actor=body.actor, text=None)
 
     return app
+
+
+def __getattr__(name: str) -> Any:
+    """`uvicorn app.main:app` builds the app on first access, so importing this
+    module (as the tests do) creates no files."""
+    if name == "app":
+        globals()["app"] = create_app()
+        return globals()["app"]
+    raise AttributeError(name)

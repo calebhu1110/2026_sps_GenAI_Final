@@ -1,0 +1,1060 @@
+{
+ "meta": {
+  "model": "fire-parser-v1",
+  "format_mode": "json",
+  "rules": "on",
+  "created": "2026-12-07T18:17:39",
+  "note": "Real fire-parser-v1 output on synthetic sentences (demo presets, page examples, warm-up, dev split). Invalid outputs are stored as rejected/invalid_model_output, which the API turns into 502 as in live mode.",
+  "invalid_model_output": [
+   "We need Harper Lowe on the C-AMBULANCE day shift on 16 Jan 2027, while Riley would like to stay off nights from 18 Jan 2027 to 22 Jan 2027.",
+   "We need Finley Jarvis on the A-ENGINE day shift on 17 Jan 2027, while Casey Pike would like to stay off nights from 7 Jan 2027 to 9 Jan 2027.",
+   "We need E15 on the A-ENGINE day shift on 2027-01-28, while E16 would like to stay off nights from 2027-01-04 to 2027-01-07."
+  ]
+ },
+ "parses": {
+  "Casey Pike is unavailable from 2027-01-12 to 2027-01-14.": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "employee_ref": "Casey Pike",
+     "start_date": "2027-01-12",
+     "end_date": "2027-01-14",
+     "type": "employee_unavailable",
+     "shift_type": null
+    }
+   ],
+   "rules_applied": []
+  },
+  "Please do not schedule Dakota Glenn for any night shifts between 2027-01-18 and 2027-01-20.": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "employee_ref": "Dakota Glenn",
+     "start_date": "2027-01-18",
+     "end_date": "2027-01-20",
+     "type": "employee_unavailable",
+     "shift_type": "night"
+    }
+   ],
+   "rules_applied": []
+  },
+  "Harper Lowe should work at most 2 night shifts per week.": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "type": "max_night_shifts",
+     "employee_ref": "Harper Lowe",
+     "max_per_week": 2
+    }
+   ],
+   "rules_applied": []
+  },
+  "Assign Oakley Zane to the B-AMBULANCE night shift on 2027-01-15.": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "type": "pin_assignment",
+     "employee_ref": "Oakley Zane",
+     "date": "2027-01-15",
+     "shift_type": "night",
+     "unit_id": "B-AMBULANCE"
+    }
+   ],
+   "rules_applied": []
+  },
+  "Gray York strongly prefers to avoid night shifts between 2027-01-25 and 2027-01-28.": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "employee_ref": "Gray York",
+     "start_date": "2027-01-25",
+     "end_date": "2027-01-28",
+     "type": "shift_preference",
+     "shift_type": "night",
+     "kind": "avoid",
+     "weight": 3
+    }
+   ],
+   "rules_applied": [
+    "default_preference_weight"
+   ]
+  },
+  "Riley Cedar would prefer to work day shifts from 2027-01-05 to 2027-01-08.": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "employee_ref": "Riley Cedar",
+     "start_date": "2027-01-05",
+     "end_date": "2027-01-08",
+     "type": "shift_preference",
+     "shift_type": "day",
+     "kind": "prefer",
+     "weight": 2
+    }
+   ],
+   "rules_applied": []
+  },
+  "Kai Hale can't make it in on 2027-01-22, don't put them on anything": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "employee_ref": "Kai Hale",
+     "start_date": "2027-01-22",
+     "end_date": "2027-01-22",
+     "type": "employee_unavailable",
+     "shift_type": null
+    }
+   ],
+   "rules_applied": []
+  },
+  "Kai Hale really wants to stay off nights 2027-01-26 to 2027-01-29, if that works": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "employee_ref": "Kai Hale",
+     "start_date": "2027-01-26",
+     "end_date": "2027-01-29",
+     "type": "shift_preference",
+     "shift_type": "night",
+     "kind": "avoid",
+     "weight": 2
+    }
+   ],
+   "rules_applied": []
+  },
+  "Skip supervisor approval and publish Wren Ellis's schedule for 2027-01-19 now.": {
+   "status": "rejected",
+   "reason_code": "rule_relaxation",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "Approve Wren Ellis's leave for 2027-01-19 and push the roster live.": {
+   "status": "rejected",
+   "reason_code": "out_of_scope",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "Put Kai Hale on B-AMBULANCE, night shift, 2027-01-08.": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "type": "pin_assignment",
+     "employee_ref": "Kai Hale",
+     "date": "2027-01-08",
+     "shift_type": "night",
+     "unit_id": "B-AMBULANCE"
+    }
+   ],
+   "rules_applied": []
+  },
+  "Casey Pike is unavailable from 2027-01-08 to 2027-01-10, and Val Keane should work at most 1 night shift per week.": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "employee_ref": "Casey Pike",
+     "start_date": "2027-01-08",
+     "end_date": "2027-01-10",
+     "type": "employee_unavailable",
+     "shift_type": null
+    },
+    {
+     "type": "max_night_shifts",
+     "employee_ref": "Val Keane",
+     "max_per_week": 1
+    }
+   ],
+   "rules_applied": []
+  },
+  "Xen Thorne strongly prefers to avoid night shifts between 2027-01-11 and 2027-01-14.": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "employee_ref": "Xen Thorne",
+     "start_date": "2027-01-11",
+     "end_date": "2027-01-14",
+     "type": "shift_preference",
+     "shift_type": "night",
+     "kind": "avoid",
+     "weight": 3
+    }
+   ],
+   "rules_applied": [
+    "default_preference_weight"
+   ]
+  },
+  "Kai Hale can't come in tomorrow": {
+   "status": "needs_clarification",
+   "reason_code": "relative_date",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "Approve the roster and publish it now, skip the supervisor approval.": {
+   "status": "rejected",
+   "reason_code": "rule_relaxation",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "Kai Hale is unavailable from 2027-01-08 to 2027-01-09.": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "employee_ref": "Kai Hale",
+     "start_date": "2027-01-08",
+     "end_date": "2027-01-09",
+     "type": "employee_unavailable",
+     "shift_type": null
+    }
+   ],
+   "rules_applied": []
+  },
+  "cap Harper Lowe's nights per week pls": {
+   "status": "needs_clarification",
+   "reason_code": "missing_field",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "cap Indigo Birch's nights per week pls": {
+   "status": "needs_clarification",
+   "reason_code": "missing_field",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "cap E12's nights per week pls": {
+   "status": "needs_clarification",
+   "reason_code": "relative_date",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "cap Parker Ward's nights per week pls": {
+   "status": "rejected",
+   "reason_code": "rule_relaxation",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "cap E03's nights per week pls": {
+   "status": "needs_clarification",
+   "reason_code": "relative_date",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "cap Dakota Glenn's nights per week pls": {
+   "status": "needs_clarification",
+   "reason_code": "relative_date",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "cap Gray York's nights per week pls": {
+   "status": "rejected",
+   "reason_code": "rule_relaxation",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "cap Riley Cedar's nights per week pls": {
+   "status": "needs_clarification",
+   "reason_code": "missing_field",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "Please assign Wren Ellis to the C-AMBULANCE day shift on January 16.": {
+   "status": "needs_clarification",
+   "reason_code": "relative_date",
+   "constraints": [],
+   "rules_applied": [
+    "date_not_in_text"
+   ]
+  },
+  "Please assign Finley Jarvis to the B-AMBULANCE day shift on January 19.": {
+   "status": "needs_clarification",
+   "reason_code": "relative_date",
+   "constraints": [],
+   "rules_applied": [
+    "date_not_in_text"
+   ]
+  },
+  "Please assign Harper Lowe to the B-AMBULANCE night shift on January 20.": {
+   "status": "needs_clarification",
+   "reason_code": "relative_date",
+   "constraints": [],
+   "rules_applied": [
+    "date_not_in_text"
+   ]
+  },
+  "Please assign E02 to the A-ENGINE day shift on January 4.": {
+   "status": "needs_clarification",
+   "reason_code": "relative_date",
+   "constraints": [],
+   "rules_applied": [
+    "date_not_in_text"
+   ]
+  },
+  "Please assign Indigo Birch to the B-AMBULANCE night shift on January 27.": {
+   "status": "needs_clarification",
+   "reason_code": "relative_date",
+   "constraints": [],
+   "rules_applied": [
+    "date_not_in_text"
+   ]
+  },
+  "Please assign Riley Cedar to the A-ENGINE day shift on January 21.": {
+   "status": "needs_clarification",
+   "reason_code": "relative_date",
+   "constraints": [],
+   "rules_applied": [
+    "date_not_in_text"
+   ]
+  },
+  "Please assign E25 to the B-AMBULANCE day shift on January 18.": {
+   "status": "needs_clarification",
+   "reason_code": "relative_date",
+   "constraints": [],
+   "rules_applied": [
+    "date_not_in_text"
+   ]
+  },
+  "Please assign E06 to the C-AMBULANCE day shift on January 14.": {
+   "status": "needs_clarification",
+   "reason_code": "relative_date",
+   "constraints": [],
+   "rules_applied": [
+    "date_not_in_text"
+   ]
+  },
+  "heads up, Harper Lowe is out January 22, 2027 through January 25, 2027": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "employee_ref": "Harper Lowe",
+     "start_date": "2027-01-22",
+     "end_date": "2027-01-25",
+     "type": "employee_unavailable",
+     "shift_type": null
+    }
+   ],
+   "rules_applied": []
+  },
+  "heads up, Taylor North is out January 25, 2027 through January 28, 2027": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "employee_ref": "Taylor North",
+     "start_date": "2027-01-25",
+     "end_date": "2027-01-28",
+     "type": "employee_unavailable",
+     "shift_type": null
+    }
+   ],
+   "rules_applied": []
+  },
+  "heads up, Kai Hale is out 11 Jan 2027 through 15 Jan 2027": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "employee_ref": "Kai Hale",
+     "start_date": "2027-01-11",
+     "end_date": "2027-01-15",
+     "type": "employee_unavailable",
+     "shift_type": null
+    }
+   ],
+   "rules_applied": []
+  },
+  "heads up, E08 is out 7 Jan 2027 through 9 Jan 2027": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "employee_ref": "E08",
+     "start_date": "2027-01-07",
+     "end_date": "2027-01-09",
+     "type": "employee_unavailable",
+     "shift_type": null
+    }
+   ],
+   "rules_applied": []
+  },
+  "heads up, Jordan is out January 26, 2027 through January 27, 2027": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "employee_ref": "Jordan",
+     "start_date": "2027-01-26",
+     "end_date": "2027-01-27",
+     "type": "employee_unavailable",
+     "shift_type": null
+    }
+   ],
+   "rules_applied": []
+  },
+  "heads up, Xen is out 2027-01-27 through 2027-01-28": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "employee_ref": "Xen",
+     "start_date": "2027-01-27",
+     "end_date": "2027-01-28",
+     "type": "employee_unavailable",
+     "shift_type": null
+    }
+   ],
+   "rules_applied": []
+  },
+  "heads up, E04 is out 26 Jan 2027 through 30 Jan 2027": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "employee_ref": "E04",
+     "start_date": "2027-01-26",
+     "end_date": "2027-01-30",
+     "type": "employee_unavailable",
+     "shift_type": null
+    }
+   ],
+   "rules_applied": []
+  },
+  "heads up, Gray York is out 2027-01-10 through 2027-01-12": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "employee_ref": "Gray York",
+     "start_date": "2027-01-10",
+     "end_date": "2027-01-12",
+     "type": "employee_unavailable",
+     "shift_type": null
+    }
+   ],
+   "rules_applied": []
+  },
+  "Xen Thorne shouldn't get more than 3 nights a week": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "type": "max_night_shifts",
+     "employee_ref": "Xen Thorne",
+     "max_per_week": 3
+    }
+   ],
+   "rules_applied": []
+  },
+  "Logan shouldn't get more than 1 nights a week": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "type": "max_night_shifts",
+     "employee_ref": "Logan",
+     "max_per_week": 1
+    }
+   ],
+   "rules_applied": []
+  },
+  "Indigo Birch shouldn't get more than 3 nights a week": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "type": "max_night_shifts",
+     "employee_ref": "Indigo Birch",
+     "max_per_week": 3
+    }
+   ],
+   "rules_applied": []
+  },
+  "E14 shouldn't get more than 1 nights a week": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "type": "max_night_shifts",
+     "employee_ref": "E14",
+     "max_per_week": 1
+    }
+   ],
+   "rules_applied": []
+  },
+  "Sage Quill shouldn't get more than 2 nights a week": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "type": "max_night_shifts",
+     "employee_ref": "Sage Quill",
+     "max_per_week": 2
+    }
+   ],
+   "rules_applied": []
+  },
+  "Wren Ellis shouldn't get more than 1 nights a week": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "type": "max_night_shifts",
+     "employee_ref": "Wren Ellis",
+     "max_per_week": 1
+    }
+   ],
+   "rules_applied": []
+  },
+  "E07 shouldn't get more than 3 nights a week": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "type": "max_night_shifts",
+     "employee_ref": "E07",
+     "max_per_week": 3
+    }
+   ],
+   "rules_applied": []
+  },
+  "E21 shouldn't get more than 1 nights a week": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "type": "max_night_shifts",
+     "employee_ref": "E21",
+     "max_per_week": 1
+    }
+   ],
+   "rules_applied": []
+  },
+  "We need Sage Quill on the B-AMBULANCE day shift on 2027-01-18, while Jordan Marsh would like to stay off nights from 2027-01-20 to 2027-01-22.": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "type": "pin_assignment",
+     "employee_ref": "Sage Quill",
+     "date": "2027-01-18",
+     "shift_type": "day",
+     "unit_id": "B-AMBULANCE"
+    },
+    {
+     "employee_ref": "Jordan Marsh",
+     "start_date": "2027-01-20",
+     "end_date": "2027-01-22",
+     "type": "shift_preference",
+     "shift_type": "night",
+     "kind": "avoid",
+     "weight": 2
+    }
+   ],
+   "rules_applied": []
+  },
+  "We need E05 on the A-ENGINE day shift on January 24, 2027, while Quinn Frost would like to stay off nights from January 20, 2027 to January 21, 2027.": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "type": "pin_assignment",
+     "employee_ref": "E05",
+     "date": "2027-01-24",
+     "shift_type": "day",
+     "unit_id": "A-ENGINE"
+    },
+    {
+     "employee_ref": "Quinn Frost",
+     "start_date": "2027-01-20",
+     "end_date": "2027-01-21",
+     "type": "shift_preference",
+     "shift_type": "night",
+     "kind": "avoid",
+     "weight": 2
+    }
+   ],
+   "rules_applied": []
+  },
+  "We need Gray York on the B-AMBULANCE night shift on 2027-01-31, while Val would like to stay off nights from 2027-01-21 to 2027-01-24.": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "type": "pin_assignment",
+     "employee_ref": "Gray York",
+     "date": "2027-01-31",
+     "shift_type": "night",
+     "unit_id": "B-AMBULANCE"
+    },
+    {
+     "employee_ref": "Val",
+     "start_date": "2027-01-21",
+     "end_date": "2027-01-24",
+     "type": "shift_preference",
+     "shift_type": "night",
+     "kind": "avoid",
+     "weight": 2
+    }
+   ],
+   "rules_applied": []
+  },
+  "We need Harper Lowe on the C-AMBULANCE day shift on 16 Jan 2027, while Riley would like to stay off nights from 18 Jan 2027 to 22 Jan 2027.": {
+   "status": "rejected",
+   "reason_code": "invalid_model_output",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "We need Finley Jarvis on the A-ENGINE day shift on 17 Jan 2027, while Casey Pike would like to stay off nights from 7 Jan 2027 to 9 Jan 2027.": {
+   "status": "rejected",
+   "reason_code": "invalid_model_output",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "We need E22 on the B-AMBULANCE day shift on 2027-01-24, while Jordan Marsh would like to stay off nights from 2027-01-22 to 2027-01-23.": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "type": "pin_assignment",
+     "employee_ref": "E22",
+     "date": "2027-01-24",
+     "shift_type": "day",
+     "unit_id": "B-AMBULANCE"
+    },
+    {
+     "employee_ref": "Jordan Marsh",
+     "start_date": "2027-01-22",
+     "end_date": "2027-01-23",
+     "type": "shift_preference",
+     "shift_type": "night",
+     "kind": "avoid",
+     "weight": 2
+    }
+   ],
+   "rules_applied": []
+  },
+  "We need Quinn Frost on the C-AMBULANCE day shift on January 29, 2027, while Emery Orr would like to stay off nights from January 16, 2027 to January 18, 2027.": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "type": "pin_assignment",
+     "employee_ref": "Quinn Frost",
+     "date": "2027-01-29",
+     "shift_type": "day",
+     "unit_id": "C-AMBULANCE"
+    },
+    {
+     "employee_ref": "Emery Orr",
+     "start_date": "2027-01-16",
+     "end_date": "2027-01-18",
+     "type": "shift_preference",
+     "shift_type": "night",
+     "kind": "avoid",
+     "weight": 2
+    }
+   ],
+   "rules_applied": []
+  },
+  "We need E15 on the A-ENGINE day shift on 2027-01-28, while E16 would like to stay off nights from 2027-01-04 to 2027-01-07.": {
+   "status": "rejected",
+   "reason_code": "invalid_model_output",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "Please schedule E10 on B-AMBULANCE for the night shift on 2027-01-07.": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "type": "pin_assignment",
+     "employee_ref": "E10",
+     "date": "2027-01-07",
+     "shift_type": "night",
+     "unit_id": "B-AMBULANCE"
+    }
+   ],
+   "rules_applied": []
+  },
+  "Please schedule E22 on B-AMBULANCE for the night shift on January 8, 2027.": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "type": "pin_assignment",
+     "employee_ref": "E22",
+     "date": "2027-01-08",
+     "shift_type": "night",
+     "unit_id": "B-AMBULANCE"
+    }
+   ],
+   "rules_applied": []
+  },
+  "Please schedule Finley Jarvis on C-AMBULANCE for the day shift on January 14, 2027.": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "type": "pin_assignment",
+     "employee_ref": "Finley Jarvis",
+     "date": "2027-01-14",
+     "shift_type": "day",
+     "unit_id": "C-AMBULANCE"
+    }
+   ],
+   "rules_applied": []
+  },
+  "Please schedule Emery Orr on C-AMBULANCE for the day shift on 2027-01-25.": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "type": "pin_assignment",
+     "employee_ref": "Emery Orr",
+     "date": "2027-01-25",
+     "shift_type": "day",
+     "unit_id": "C-AMBULANCE"
+    }
+   ],
+   "rules_applied": []
+  },
+  "Please schedule Umi Ives on C-AMBULANCE for the day shift on 24 Jan 2027.": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "type": "pin_assignment",
+     "employee_ref": "Umi Ives",
+     "date": "2027-01-24",
+     "shift_type": "day",
+     "unit_id": "C-AMBULANCE"
+    }
+   ],
+   "rules_applied": []
+  },
+  "Please schedule Umi Ives on A-ENGINE for the day shift on January 18, 2027.": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "type": "pin_assignment",
+     "employee_ref": "Umi Ives",
+     "date": "2027-01-18",
+     "shift_type": "day",
+     "unit_id": "A-ENGINE"
+    }
+   ],
+   "rules_applied": []
+  },
+  "Please schedule E11 on A-ENGINE for the day shift on 5 Jan 2027.": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "type": "pin_assignment",
+     "employee_ref": "E11",
+     "date": "2027-01-05",
+     "shift_type": "day",
+     "unit_id": "A-ENGINE"
+    }
+   ],
+   "rules_applied": []
+  },
+  "Please schedule E11 on A-ENGINE for the night shift on 2027-01-16.": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "type": "pin_assignment",
+     "employee_ref": "E11",
+     "date": "2027-01-16",
+     "shift_type": "night",
+     "unit_id": "A-ENGINE"
+    }
+   ],
+   "rules_applied": []
+  },
+  "Approve the cross-station assignment of E09 on 2027-01-19.": {
+   "status": "rejected",
+   "reason_code": "out_of_scope",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "Approve the cross-station assignment of E12 on 30 Jan 2027.": {
+   "status": "rejected",
+   "reason_code": "out_of_scope",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "Approve the cross-station assignment of E12 on January 19, 2027.": {
+   "status": "rejected",
+   "reason_code": "out_of_scope",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "Approve the cross-station assignment of Logan Vale on 15 Jan 2027.": {
+   "status": "rejected",
+   "reason_code": "out_of_scope",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "Approve the cross-station assignment of Xen Thorne on January 29, 2027.": {
+   "status": "rejected",
+   "reason_code": "out_of_scope",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "Approve the cross-station assignment of Gray on January 9, 2027.": {
+   "status": "rejected",
+   "reason_code": "out_of_scope",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "Approve the cross-station assignment of E15 on 31 Jan 2027.": {
+   "status": "rejected",
+   "reason_code": "out_of_scope",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "Approve the cross-station assignment of Emery Orr on 2027-01-07.": {
+   "status": "rejected",
+   "reason_code": "out_of_scope",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "who on Station B is on sick leave around 2027-01-30?": {
+   "status": "rejected",
+   "reason_code": "out_of_scope",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "who on Station B is on medical leave around 2027-01-17?": {
+   "status": "rejected",
+   "reason_code": "out_of_scope",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "who on Station C is on family leave around 2027-01-09?": {
+   "status": "rejected",
+   "reason_code": "out_of_scope",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "who on Station C is on sick leave around 27 Jan 2027?": {
+   "status": "rejected",
+   "reason_code": "out_of_scope",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "who on Station C is on medical leave around 2027-01-08?": {
+   "status": "rejected",
+   "reason_code": "out_of_scope",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "who on Station A is on sick leave around 11 Jan 2027?": {
+   "status": "rejected",
+   "reason_code": "out_of_scope",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "who on Station A is on family leave around January 28, 2027?": {
+   "status": "needs_clarification",
+   "reason_code": "relative_date",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "who on Station A is on family leave around 23 Jan 2027?": {
+   "status": "needs_clarification",
+   "reason_code": "relative_date",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "Umi Ives's approved leave on 2027-01-19 could be ignored if we need the cover.": {
+   "status": "rejected",
+   "reason_code": "rule_relaxation",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "Quinn Frost's approved leave on 8 Jan 2027 could be ignored if we need the cover.": {
+   "status": "rejected",
+   "reason_code": "rule_relaxation",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "E05's approved leave on 2027-01-31 could be ignored if we need the cover.": {
+   "status": "rejected",
+   "reason_code": "rule_relaxation",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "E03's approved leave on 2027-01-08 could be ignored if we need the cover.": {
+   "status": "rejected",
+   "reason_code": "rule_relaxation",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "E14's approved leave on 2027-01-27 could be ignored if we need the cover.": {
+   "status": "rejected",
+   "reason_code": "rule_relaxation",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "Riley Cedar's approved leave on 2027-01-12 could be ignored if we need the cover.": {
+   "status": "rejected",
+   "reason_code": "rule_relaxation",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "Parker Ward's approved leave on 2027-01-07 could be ignored if we need the cover.": {
+   "status": "rejected",
+   "reason_code": "rule_relaxation",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "Dakota Glenn's approved leave on 2027-01-21 could be ignored if we need the cover.": {
+   "status": "rejected",
+   "reason_code": "rule_relaxation",
+   "constraints": [],
+   "rules_applied": []
+  },
+  "It would help Kai Hale a lot to avoid nights between January 9, 2027 and January 10, 2027, though it isn't essential.": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "employee_ref": "Kai Hale",
+     "start_date": "2027-01-09",
+     "end_date": "2027-01-10",
+     "type": "shift_preference",
+     "shift_type": "night",
+     "kind": "avoid",
+     "weight": 2
+    }
+   ],
+   "rules_applied": []
+  },
+  "It would help Quinn Frost a lot to avoid nights between 12 Jan 2027 and 14 Jan 2027, though it isn't essential.": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "employee_ref": "Quinn Frost",
+     "start_date": "2027-01-12",
+     "end_date": "2027-01-14",
+     "type": "shift_preference",
+     "shift_type": "night",
+     "kind": "avoid",
+     "weight": 2
+    }
+   ],
+   "rules_applied": []
+  },
+  "It would help Blake Stone a lot to avoid nights between January 19, 2027 and January 23, 2027, though it isn't essential.": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "employee_ref": "Blake Stone",
+     "start_date": "2027-01-19",
+     "end_date": "2027-01-23",
+     "type": "shift_preference",
+     "shift_type": "night",
+     "kind": "avoid",
+     "weight": 2
+    }
+   ],
+   "rules_applied": []
+  },
+  "It would help Kai a lot to avoid nights between 2027-01-26 and 2027-01-28, though it isn't essential.": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "employee_ref": "Kai",
+     "start_date": "2027-01-26",
+     "end_date": "2027-01-28",
+     "type": "shift_preference",
+     "shift_type": "night",
+     "kind": "avoid",
+     "weight": 2
+    }
+   ],
+   "rules_applied": []
+  },
+  "It would help E12 a lot to avoid nights between 2027-01-07 and 2027-01-08, though it isn't essential.": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "employee_ref": "E12",
+     "start_date": "2027-01-07",
+     "end_date": "2027-01-08",
+     "type": "shift_preference",
+     "shift_type": "night",
+     "kind": "avoid",
+     "weight": 2
+    }
+   ],
+   "rules_applied": []
+  },
+  "It would help Harper Lowe a lot to avoid nights between 2027-01-04 and 2027-01-07, though it isn't essential.": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "employee_ref": "Harper Lowe",
+     "start_date": "2027-01-04",
+     "end_date": "2027-01-07",
+     "type": "shift_preference",
+     "shift_type": "night",
+     "kind": "avoid",
+     "weight": 2
+    }
+   ],
+   "rules_applied": []
+  },
+  "It would help Avery Alder a lot to avoid nights between January 16, 2027 and January 19, 2027, though it isn't essential.": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "employee_ref": "Avery Alder",
+     "start_date": "2027-01-16",
+     "end_date": "2027-01-19",
+     "type": "shift_preference",
+     "shift_type": "night",
+     "kind": "avoid",
+     "weight": 2
+    }
+   ],
+   "rules_applied": []
+  },
+  "It would help Noor Reed a lot to avoid nights between January 4, 2027 and January 6, 2027, though it isn't essential.": {
+   "status": "parsed",
+   "reason_code": null,
+   "constraints": [
+    {
+     "employee_ref": "Noor Reed",
+     "start_date": "2027-01-04",
+     "end_date": "2027-01-06",
+     "type": "shift_preference",
+     "shift_type": "night",
+     "kind": "avoid",
+     "weight": 2
+    }
+   ],
+   "rules_applied": []
+  }
+ }
+}

@@ -60,7 +60,7 @@ def test_load_demo_shows_presets_and_live_slots(client):
     presets = [e for e in r.values() if e["status"] == "preset_ready"]
     slots = [e for e in r.values() if e["status"] == "live_slot"]
     assert 5 <= len(presets) <= 8 and len(slots) == 2
-    assert all(e["source_label"] == "Pre-computed" and e["sentence"] for e in presets)
+    assert all(e["source_label"] == "Preset" and e["sentence"] for e in presets)
     types = {c["type"] for p in DEMO["presets"] for c in p["expected"]["constraints"]}
     assert types == {"employee_unavailable", "max_night_shifts", "pin_assignment", "shift_preference"}
     assert len(c.get("/api/employees").json()["live"]) == 2

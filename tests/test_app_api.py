@@ -353,7 +353,8 @@ def test_state_and_scenario_are_local_json_files(tmp_path, solved):
 
 def test_health_audit_and_index(tmp_path, solved):
     client, _ = make_client(tmp_path, solved)
-    assert client.get("/api/health").json() == {"ok": True}
+    assert client.get("/api/health").json()["ok"] is True
+    assert client.get("/health").json()["ok"] is True
     client.post("/api/publish", json={})
     assert client.get("/api/audit?limit=5").json()["entries"][-1]["action"] == "publish"
     page = client.get("/")

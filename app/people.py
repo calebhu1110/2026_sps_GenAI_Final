@@ -37,7 +37,7 @@ STATUS_LABEL = {
     "rejected": "Rejected",
     "needs_clarification": "Needs clarification",
 }
-SOURCE_LABEL = {"preset": "Pre-computed", "live": "Parsed live"}
+SOURCE_LABEL = {"preset": "Preset", "live": "Typed live"}
 
 
 def load_demo_scenario(path: Path = DEMO_SCENARIO_PATH) -> dict[str, Any]:

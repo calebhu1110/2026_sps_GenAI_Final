@@ -89,6 +89,9 @@
              vertical-align: -2px; }
   @keyframes spin { to { transform: rotate(360deg); } }
   .error-bar { background: var(--accent); color: #fff; padding: 8px 24px; font-size: 14px; }
+  .mode { margin-left: 10px; padding: 2px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; }
+  .mode.live { background: var(--ok-soft); color: var(--ok); border: 1px solid #abefc6; }
+  .mode.precomputed { background: var(--warn-soft); color: var(--warn); border: 1px solid #fedf89; }
   .tabs { display: flex; gap: 4px; margin-top: 12px; }
   .tabs button { border-radius: 8px 8px 0 0; border-bottom: none; }
   .tabs button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
@@ -117,6 +120,7 @@
 <header>
   <div class="title">
     <h1>Fire Station Scheduling Assistant</h1>
+    <span id="parserMode" class="mode"></span>
     <span class="sub">AI only parses and explains; publishing is decided by the state machine, the checker and human approval · runs fully on this machine · synthetic data</span>
   </div>
   <div class="steps" id="steps"></div>
@@ -136,8 +140,8 @@
         <span class="examples" id="peopleMeta"></span>
       </div>
       <div class="examples" style="margin-top:8px">
-        <span class="badge b-preset">Pre-computed</span> sentence and expected parse were verified in advance with the local model;
-        <span class="badge b-live">Parsed live</span> typed on the spot and parsed by the model in real time. "Fill in" puts the sentence into the parse input box.
+        <span class="badge b-preset">Preset</span> prepared sentence whose expected parse was verified in advance;
+        <span class="badge b-live">Typed live</span> typed on the spot. "Fill in" puts the sentence into the parse input box.
       </div>
       <div id="notesWrap" style="margin-top:12px"></div>
       <div class="table-wrap" style="margin-top:12px"><table class="staff">
@@ -298,7 +302,7 @@ function renderParse() {
   const rules = p.rules_applied && p.rules_applied.length
     ? `<div class="rules">Adjusted by the rules layer: ${p.rules_applied.map(esc).join(", ")}</div>` : "";
   const o = S.origin || {};
-  const srcBadge = o.source === "preset" ? '<span class="badge b-preset">Pre-computed</span>' : '<span class="badge b-live">Parsed live</span>';
+  const srcBadge = o.source === "preset" ? '<span class="badge b-preset">Preset</span>' : '<span class="badge b-live">Typed live</span>';
   const match = lastOrigin && lastOrigin.source === "preset" && lastOrigin.preset_match !== null
     ? (lastOrigin.preset_match ? ' <span class="badge b-good">Matches the pre-verified result ✓</span>' : ' <span class="badge b-wait">Differs from the pre-verified result</span>') : "";
   const whoName = o.employee_id && people ? (people.employees.find((e) => e.id === o.employee_id) || {}).name : null;
@@ -387,7 +391,7 @@ async function renderAudit() {
     return `<li><span class="t">${esc(e.ts.slice(11))}</span> · ${esc(ACTION_LABEL[e.action] || e.action)}
       <span class="r ${good ? "good" : "bad"}">${good ? "OK" : "Refused " + esc(e.result)}</span><br>
       ${esc(e.from_state)} → ${esc(e.to_state)} · ${esc(e.actor)}
-      ${e.request_source ? `<br><span class="t">${e.request_source === "preset" ? "Pre-computed" : "Parsed live"}${(e.request_employees || []).length ? " · " + e.request_employees.map(esc).join(", ") : ""}</span>` : ""}
+      ${e.request_source ? `<br><span class="t">${e.request_source === "preset" ? "Preset" : "Typed live"}${(e.request_employees || []).length ? " · " + e.request_employees.map(esc).join(", ") : ""}</span>` : ""}
       ${e.detail && !good ? `<br><span class="t">${esc(e.detail)}</span>` : ""}</li>`;
   });
   $("audit").innerHTML = items.join("") || '<li class="t">No entries yet</li>';
@@ -410,7 +414,7 @@ function showTab(name) {
 
 function renderOriginTag() {
   if (!origin) { $("originTag").innerHTML = ""; return; }
-  const kind = origin.preset_id ? '<span class="badge b-preset">Pre-computed</span>' : '<span class="badge b-live">Parsed live</span>';
+  const kind = origin.preset_id ? '<span class="badge b-preset">Preset</span>' : '<span class="badge b-live">Typed live</span>';
   $("originTag").innerHTML = `Source: ${esc(origin.name)} ${kind} (editing the sentence makes it a live request)`;
 }
 
@@ -449,7 +453,20 @@ async function loadPeople() {
   $("btnLoadDemo").disabled = !(S && ["DRAFT_INPUT", "CANCELLED", "PUBLISHED"].includes(S.state));
 }
 
+async function showParserMode() {
+  const { data } = await api("/health");
+  const el = $("parserMode");
+  el.className = "mode " + data.parser_mode;
+  el.textContent = data.parser_mode === "precomputed"
+    ? "Parser: PRECOMPUTED (stored results, no model running)"
+    : `Parser: live model (${data.model})`;
+  el.title = data.parser_mode === "precomputed"
+    ? "Only stored sentences can be parsed. Run with PARSER_MODE=live to use the model."
+    : "Each request is parsed by the local fine-tuned model.";
+}
+
 async function refresh() {
+  showParserMode();
   const { data } = await api("/api/state");
   S = data; render(); await renderAudit(); await loadPeople();
 }

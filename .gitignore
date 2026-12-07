@@ -12,3 +12,7 @@ data/
 # Generated eval dataset is committed; eval run results are not.
 !eval/data/
 eval/results/
+
+# Local model files (the GGUF is ~2 GB; it is downloaded from MODEL_GGUF_URL)
+models/
+*.gguf
