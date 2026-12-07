@@ -96,7 +96,7 @@ Do NOT start the Vercel/Supabase web platform until steps 1-6 work end to end.
 ## Working rules
 - Keep API keys in `.env`, never commit them. Check current free-tier limits before relying on them.
 - Only synthetic names and data may be sent to a third-party LLM (Gemini, Groq), and only during development. Real employee data goes only to the self-hosted local model (decision 8), never to a third-party API, whether free or paid. The Gemini free tier's terms also allow human review and product use of inputs, and say not to submit personal or sensitive information.
-- `parser.py` receives only the user's sentence, never scenario or employee data. Its whitelist is `employee_unavailable`, `shift_preference`, `pin_assignment`, `max_night_shifts`; none can relax a rule. Relative dates return `needs_clarification`. Applying a `ConstraintSpec` to the solver, resolving `employee_ref` and the supervisor confirmation flow are not built yet.
+- `parser.py` receives only the user's sentence, never scenario or employee data. Its whitelist is `employee_unavailable`, `shift_preference`, `pin_assignment`, `max_night_shifts`; none can relax a rule. Relative dates return `needs_clarification`. `core/constraints.py` resolves `employee_ref` deterministically (id, full name, unique first name; never guesses) and checks rosters against confirmed requests; `solve(..., requests=)` applies them (unavailable, pin, max nights hard; preference soft). The supervisor confirmation flow exists only in the local demo (`app/`, see README).
 - Python 3.11+, type hints, pytest.
 - Anything marked "assumption" above should be flagged to the user, not silently decided.
 

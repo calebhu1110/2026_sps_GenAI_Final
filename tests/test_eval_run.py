@@ -348,7 +348,8 @@ def test_cli_rules_flag_reaches_the_parser(tmp_path, monkeypatch, flag, expected
     assert f"rules={flag}" in table
     fired = 1 if flag == "on" else 0
     assert (f"| Rules fired (by rule) | dedupe_constraints=0, clear_non_parsed_constraints="
-            f"{fired}, relative_date=0, date_not_in_text=0, default_preference_weight=0 "
+            f"{fired}, relative_date=0, date_not_in_text=0, default_preference_weight=0, "
+            f"approval_request=0 "
             f"(items: {fired}) |") in table
 
 

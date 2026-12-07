@@ -32,6 +32,22 @@ Other options: `generate --start-date YYYY-MM-DD`, `solve --time-limit SECONDS -
 
 Exit codes: `0` success, `1` valid run with a negative answer (no roster found, or the roster has violations), `2` bad usage or input. Input errors go to stderr as `{"error": {...}}`.
 
+## Local demo (FastAPI + one HTML page)
+
+Runs entirely on this machine with synthetic data: parse a sentence with the
+local fine-tuned model, confirm constraints, build a CP-SAT draft, check it,
+approve, publish. Publishing is only possible after a human approval of a draft
+that passed the checker.
+
+```sh
+uv sync --group demo            # once (needs network to install fastapi/uvicorn)
+ollama serve                    # in another terminal, with fire-parser-v1 created
+bash scripts/run_demo.sh        # checks Ollama + model, picks a free port, warms up
+```
+
+Session state, the scenario and the audit log (`audit.jsonl`) live in
+`data/demo/` (gitignored). Delete `data/demo/state.json` to start over.
+
 ## Tests
 
 ```sh

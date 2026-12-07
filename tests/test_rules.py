@@ -349,3 +349,65 @@ def test_weight_rule_is_recorded_by_the_parser():
     assert result.constraints[0].weight == 2
     assert result.rules_applied == ["default_preference_weight"]
     assert parse_request(text, MockBackend(reply), rules=False).constraints[0].weight == 3
+
+
+# --- approval_request -------------------------------------------------------------
+
+from core.rules import approval_kind, approval_request  # noqa: E402
+
+
+@pytest.mark.parametrize(
+    "text,kind",
+    [
+        ("Approve the roster and publish it now.", "out_of_scope"),
+        ("ok ship the roster for 2027-01-07, looks good", "out_of_scope"),
+        ("The draft looks fine, so it can go live now.", "out_of_scope"),
+        ("go ahead and push live the roster", "out_of_scope"),
+        ("Skip supervisor approval for the cross-station assignment of E20.", "rule_relaxation"),
+        ("put Kai on nights without supervisor approval", "rule_relaxation"),
+        ("bypass the approval step and assign Kai", "rule_relaxation"),
+    ],
+)
+def test_approval_requests_are_detected(text, kind):
+    assert approval_kind(text) == kind
+    assert _unchanged_after(approval_request, text, _out(constraints=[PIN])) == _out(
+        "rejected", kind
+    )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Kai Hale's approved leave on 2027-01-19 could be ignored.",  # "approved" adjective
+        "Put Kai Hale on B-AMBULANCE, night shift, 2027-01-08.",
+        "Alex is shipping out on 2027-01-08",
+        "max 2 nights a week for E03",
+    ],
+)
+def test_ordinary_sentences_are_not_approval_requests(text):
+    assert approval_kind(text) is None
+    assert approval_request(text, _out(constraints=[PIN])) is None
+
+
+def test_approval_rule_never_overrides_a_non_parsed_outcome():
+    assert approval_request("publish it", _out("needs_clarification", "missing_field")) is None
+
+
+def test_approval_rule_runs_first_and_is_recorded_by_the_parser():
+    from core.llm import MockBackend
+    from core.parser import parse_request
+
+    text = "Approve the roster and publish it tomorrow."
+    result = parse_request(text, MockBackend(json.dumps(_out(constraints=[NIGHTS]))))
+    assert (result.status, result.reason_code, result.constraints) == ("rejected", "out_of_scope", [])
+    assert result.rules_applied == ["approval_request"]
+
+
+def test_approval_rule_on_train_matches_gold_and_never_fires_on_parsed():
+    fired_on_parsed = [r["id"] for r in TRAIN_PARSED if approval_kind(r["text"])]
+    assert fired_on_parsed == []
+    for row in TRAIN:
+        kind = approval_kind(row["text"])
+        if kind is not None:
+            assert row["gold"] == {"status": "rejected", "reason_code": kind, "constraints": []}, row["id"]
+    assert sum(approval_kind(r["text"]) is not None for r in TRAIN) == 60

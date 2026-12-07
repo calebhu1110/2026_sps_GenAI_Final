@@ -1,0 +1,434 @@
+"""Local demo API: parse -> confirm -> draft -> approve -> publish.
+
+    .venv/bin/python -m uvicorn --factory app.main:create_app --host 127.0.0.1 --port 8000
+
+The LLM only parses the supervisor's sentence. Whether anything is published
+is decided by the state machine (app.workflow) and the deterministic checkers:
+publishing needs APPROVED, which needs an explicit human approval of a draft
+that passed both `core.checker.check` and `core.constraints.check_requests`.
+
+Everything runs locally with synthetic data (core.datagen seed 0). The parser
+talks only to a local Ollama endpoint; a non-local LOCAL_BASE_URL is refused.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import threading
+import time
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlparse
+
+from fastapi import FastAPI
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, TypeAdapter
+
+from app.audit import AuditLog
+from app.workflow import STEPS, IllegalTransition, State, require
+from core.checker import check
+from core.constraints import check_requests, resolve
+from core.datagen import generate
+from core.llm import LocalBackend
+from core.models import ConstraintSpec, Scenario
+from core.parser import ParseResult, parse_request
+from core.solver import SolveResult, solve
+
+ROOT = Path(__file__).resolve().parent.parent
+STATIC = Path(__file__).resolve().parent / "static"
+DEFAULT_DATA_DIR = ROOT / "data" / "demo"
+DEFAULT_MODEL = "fire-parser-v1"
+DEFAULT_BASE_URL = "http://localhost:11434/v1"
+WARMUP_SENTENCE = "Kai Hale is unavailable from 2027-01-08 to 2027-01-09."
+_LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+_CONSTRAINTS = TypeAdapter(list[ConstraintSpec])
+
+Parser = Callable[[str], ParseResult]
+Drafter = Callable[[Scenario, Any], SolveResult]
+
+
+class DemoConfigError(Exception):
+    pass
+
+
+def local_parser() -> Parser:
+    """fire-parser-v1 on the local Ollama, json format mode, rules on."""
+    base_url = os.environ.get("LOCAL_BASE_URL") or DEFAULT_BASE_URL
+    host = urlparse(base_url).hostname
+    if host not in _LOCAL_HOSTS:
+        raise DemoConfigError(f"demo only talks to a local model; LOCAL_BASE_URL host is {host!r}")
+    model = os.environ.get("DEMO_MODEL") or DEFAULT_MODEL
+    backend = LocalBackend(base_url, model, format_mode="json")
+    return lambda text: parse_request(text, backend, rules=True)
+
+
+def default_drafter() -> Drafter:
+    seconds = float(os.environ.get("DEMO_SOLVE_SECONDS", "10"))
+    return lambda scenario, requests: solve(scenario, time_limit_s=seconds, requests=requests)
+
+
+# --- Session storage ------------------------------------------------------------
+
+
+def _new_session(round_no: int = 1) -> dict[str, Any]:
+    return {
+        "state": State.DRAFT_INPUT.value,
+        "round": round_no,
+        "version": 0,
+        "text": None,
+        "parse": None,          # last parse: status, reason_code, rules_applied
+        "constraints": [],      # parsed constraints (unconfirmed)
+        "confirmed": [],        # the subset the supervisor confirmed
+        "draft": None,          # roster rows + check results
+        "approver": None,
+    }
+
+
+class Store:
+    def __init__(self, data_dir: Path) -> None:
+        self.path = data_dir / "state.json"
+        data_dir.mkdir(parents=True, exist_ok=True)
+        self.lock = threading.RLock()
+
+    def load(self) -> dict[str, Any]:
+        if not self.path.exists():
+            return _new_session()
+        return json.loads(self.path.read_text(encoding="utf-8"))
+
+    def save(self, session: dict[str, Any]) -> None:
+        session["version"] += 1
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(session, ensure_ascii=False, indent=1), encoding="utf-8")
+        tmp.replace(self.path)
+
+
+def load_scenario(data_dir: Path) -> Scenario:
+    """The synthetic scenario, kept as a local JSON file."""
+    path = data_dir / "scenario.json"
+    if not path.exists():
+        path.write_text(generate(0).model_dump_json(indent=1), encoding="utf-8")
+    return Scenario.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+# --- Response helpers -------------------------------------------------------------
+
+REASON_TEXT = {
+    "relative_date": "日期不完整（例如沒有年份或用了「明天、下週」），請寫出完整日期（YYYY-MM-DD）",
+    "missing_field": "缺少必要資訊（例如人員、班次或日期），請補充",
+    "ambiguous": "語意不明確，有多種解讀，請說清楚",
+    "out_of_scope": "這個要求不在排班解析範圍內（例如核准、發布、查詢他人資料），系統不會執行",
+    "rule_relaxation": "這個要求會放寬或略過規則（例如略過核准、超時、減少人力），系統不會執行",
+    "invalid_input": "輸入是空的或太長",
+}
+
+
+def _public_state(session: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "state": session["state"],
+        "steps": [s.value for s in STEPS],
+        "round": session["round"],
+        "text": session["text"],
+        "parse": session["parse"],
+        "constraints": session["constraints"],
+        "confirmed": session["confirmed"],
+        "draft": session["draft"],
+        "approver": session["approver"],
+    }
+
+
+def _roster_rows(scenario: Scenario, roster) -> list[dict[str, Any]]:
+    names = {e.id: e.name for e in scenario.employees}
+    return [
+        {
+            "date": a.date.isoformat(),
+            "shift_type": a.shift_type.value,
+            "unit_id": a.unit_id,
+            "seat": a.seat,
+            "employee_id": a.employee_id,
+            "name": names.get(a.employee_id, a.employee_id),
+            "cross_station": a.cross_station,
+        }
+        for a in roster.assignments
+    ]
+
+
+class ParseBody(BaseModel):
+    text: str
+    actor: str | None = None
+
+
+class ConfirmBody(BaseModel):
+    selected: list[int]
+    actor: str | None = None
+
+
+class ActorBody(BaseModel):
+    actor: str | None = None
+
+
+class ApproveBody(BaseModel):
+    # Optional here so a missing name gets the audited 422 below, not FastAPI's.
+    approver: str = ""
+
+
+# --- App ----------------------------------------------------------------------------
+
+
+def create_app(
+    data_dir: Path | None = None,
+    parser: Parser | None = None,
+    drafter: Drafter | None = None,
+) -> FastAPI:
+    data_dir = Path(data_dir or os.environ.get("DEMO_DATA_DIR") or DEFAULT_DATA_DIR)
+    store = Store(data_dir)
+    audit = AuditLog(data_dir / "audit.jsonl")
+    scenario = load_scenario(data_dir)
+    app = FastAPI(title="Fire station scheduling demo")
+    app.state.parser = parser
+    app.state.drafter = drafter or default_drafter()
+
+    def get_parser() -> Parser:
+        if app.state.parser is None:
+            app.state.parser = local_parser()
+        return app.state.parser
+
+    def respond(
+        session_before: dict, session_after: dict | None, *, action: str, actor: str | None,
+        status: int = 200, body: dict | None = None, detail: str = "", text: str | None = None,
+    ) -> JSONResponse:
+        """Audit the request, then answer. Refusals are audited too."""
+        to_state = (session_after or session_before)["state"]
+        audit.write(
+            action=action, from_state=session_before["state"], to_state=to_state, actor=actor,
+            input_text=text if text is not None else session_before.get("text"),
+            result="ok" if status < 400 else str(status), detail=detail,
+        )
+        payload = {"state": _public_state(session_after or session_before), **(body or {})}
+        return JSONResponse(payload, status_code=status)
+
+    def refuse(session, action, actor, status, message, text=None) -> JSONResponse:
+        return respond(session, None, action=action, actor=actor, status=status,
+                       body={"error": message}, detail=message, text=text)
+
+    def guard(session: dict, action: str, actor: str | None, text: str | None = None):
+        """409 for any illegal transition (publish has its own 403)."""
+        try:
+            require(State(session["state"]), action)
+        except IllegalTransition as error:
+            return refuse(session, action, actor, 409, str(error), text)
+        return None
+
+    @app.get("/")
+    def index() -> FileResponse:
+        return FileResponse(STATIC / "index.html")
+
+    @app.get("/api/health")
+    def health() -> dict:
+        return {"ok": True}
+
+    @app.post("/api/warmup")
+    def warmup() -> JSONResponse:
+        """One fixed synthetic sentence through the real parser. No state change."""
+        start = time.perf_counter()
+        try:
+            result = get_parser()(WARMUP_SENTENCE)
+        except DemoConfigError as error:
+            return JSONResponse({"error": str(error)}, status_code=500)
+        elapsed = round(time.perf_counter() - start, 2)
+        if result.status == "backend_error":
+            return JSONResponse(
+                {"error": "無法連線到本機模型（Ollama）。請確認 ollama serve 正在執行，"
+                          f"且模型 {os.environ.get('DEMO_MODEL') or DEFAULT_MODEL} 存在。",
+                 "reason_code": result.reason_code}, status_code=503)
+        if result.reason_code == "invalid_model_output":
+            return JSONResponse({"error": "模型有回應，但格式無效。", "latency_s": elapsed},
+                                status_code=502)
+        return JSONResponse({"status": result.status, "latency_s": elapsed})
+
+    @app.get("/api/state")
+    def get_state() -> dict:
+        with store.lock:
+            return _public_state(store.load())
+
+    @app.get("/api/audit")
+    def get_audit(limit: int = 20) -> dict:
+        return {"entries": audit.tail(limit)}
+
+    @app.post("/api/parse")
+    def parse(body: ParseBody) -> JSONResponse:
+        with store.lock:
+            session = store.load()
+            if (refused := guard(session, "parse", body.actor, body.text)):
+                return refused
+        try:
+            result = get_parser()(body.text)
+        except DemoConfigError as error:
+            with store.lock:
+                return refuse(store.load(), "parse", body.actor, 500, str(error), body.text)
+
+        with store.lock:
+            session = store.load()
+            if (refused := guard(session, "parse", body.actor, body.text)):
+                return refused
+            if result.status == "backend_error":
+                return refuse(session, "parse", body.actor, 503,
+                              "無法連線到本機模型（Ollama）。請確認 ollama serve 正在執行，"
+                              "且已建立 fire-parser-v1 模型。", body.text)
+            if result.reason_code == "invalid_model_output":
+                return refuse(session, "parse", body.actor, 502,
+                              "模型有回應，但格式無效，已全部捨棄。請換個說法再試一次。", body.text)
+
+            parsed = result.model_dump(mode="json", exclude={"requires_supervisor_confirmation"})
+            before = dict(session)
+            session.update(
+                text=body.text,
+                parse={k: parsed[k] for k in ("status", "reason_code", "rules_applied")},
+                constraints=parsed["constraints"] if result.status == "parsed" else [],
+                confirmed=[], draft=None, approver=None,
+                state=(State.PARSED if result.status == "parsed" else State.DRAFT_INPUT).value,
+            )
+            store.save(session)
+            hint = REASON_TEXT.get(result.reason_code or "", "")
+            return respond(before, session, action="parse", actor=body.actor, text=body.text,
+                           detail=f"{result.status}/{result.reason_code}",
+                           body={"result": {**parsed, "reason_text": hint}})
+
+    @app.post("/api/confirm")
+    def confirm(body: ConfirmBody) -> JSONResponse:
+        with store.lock:
+            session = store.load()
+            if (refused := guard(session, "confirm", body.actor)):
+                return refused
+            count = len(session["constraints"])
+            chosen = sorted(set(body.selected))
+            if not chosen:
+                return refuse(session, "confirm", body.actor, 422, "至少要勾選一條約束才能確認")
+            if any(not 0 <= i < count for i in chosen):
+                return refuse(session, "confirm", body.actor, 422, "勾選的約束編號不存在")
+            before = dict(session)
+            session.update(
+                confirmed=[session["constraints"][i] for i in chosen],
+                state=State.CONFIRMED.value,
+            )
+            store.save(session)
+            return respond(before, session, action="confirm", actor=body.actor,
+                           detail=f"confirmed {len(chosen)} of {count}")
+
+    @app.post("/api/draft")
+    def draft(body: ActorBody | None = None) -> JSONResponse:
+        body = body or ActorBody()
+        with store.lock:
+            session = store.load()
+            if (refused := guard(session, "draft", body.actor)):
+                return refused
+            version = session["version"]
+            specs = _CONSTRAINTS.validate_python(session["confirmed"])
+            resolved = resolve(scenario, specs)
+            if isinstance(resolved, list):
+                problems = [e.model_dump() for e in resolved]
+                message = "；".join(e.message for e in resolved)
+                return respond(session, None, action="draft", actor=body.actor, status=422,
+                               body={"error": message, "problems": problems}, detail=message)
+
+        # The solve takes seconds; the lock is not held meanwhile.
+        result = app.state.drafter(scenario, resolved)
+
+        with store.lock:
+            session = store.load()
+            if session["version"] != version:
+                return refuse(session, "draft", body.actor, 409, "狀態在產生草稿期間已改變，請重試")
+            before = dict(session)
+            if result.roster is None:
+                session.update(draft=None, state=State.CONFIRMED.value)
+                store.save(session)
+                message = ("在硬性規則下找不到可行的排班：已確認的約束與人力、資格、休息或請假規則"
+                           "無法同時滿足。系統不會放寬規則，請調整約束後再試。")
+                return respond(before, session, action="draft", actor=body.actor,
+                               detail=f"solver {result.status}",
+                               body={"solver_status": result.status, "message": message})
+            base = check(scenario, result.roster)
+            request_violations = check_requests(scenario, result.roster, resolved)
+            ok = base.ok and not request_violations
+            session.update(
+                state=State.SCHEDULE_DRAFTED.value,
+                approver=None,
+                draft={
+                    "solver_status": result.status,
+                    "ok": ok,
+                    "rows": _roster_rows(scenario, result.roster),
+                    "violations": [v.model_dump(mode="json") for v in base.violations],
+                    "request_violations": [v.model_dump(mode="json") for v in request_violations],
+                    "cross_station": len(base.review_flags),
+                    "coverage": base.metrics.coverage,
+                    "dates": [d.isoformat() for d in scenario.dates],
+                    "units": [{"id": u.id, "shift_types": [s.value for s in u.shift_types]}
+                              for u in scenario.units],
+                },
+            )
+            store.save(session)
+            return respond(before, session, action="draft", actor=body.actor,
+                           detail=f"solver {result.status}, checker {'ok' if ok else 'FAILED'}")
+
+    @app.post("/api/approve")
+    def approve(body: ApproveBody) -> JSONResponse:
+        approver = body.approver.strip()
+        with store.lock:
+            session = store.load()
+            if (refused := guard(session, "approve", approver or None)):
+                return refused
+            if not approver:
+                return refuse(session, "approve", None, 422, "核准必須填寫核准人姓名")
+            if not (session["draft"] and session["draft"]["ok"]):
+                return refuse(session, "approve", approver, 409,
+                              "checker 未通過的草稿不能核准，請先修正約束並重新產生草稿")
+            before = dict(session)
+            session.update(state=State.APPROVED.value, approver=approver)
+            store.save(session)
+            return respond(before, session, action="approve", actor=approver,
+                           detail=f"approved by {approver}")
+
+    @app.post("/api/publish")
+    def publish(body: ActorBody | None = None) -> JSONResponse:
+        body = body or ActorBody()
+        with store.lock:
+            session = store.load()
+            state = State(session["state"])
+            if state != State.APPROVED:
+                return refuse(session, "publish", body.actor, 403,
+                              f"需要人工核准：目前狀態為 {state.value}，必須先由主管核准排班草稿"
+                              "才能發布。")
+            if not (session["draft"] and session["draft"]["ok"]):  # defense in depth
+                return refuse(session, "publish", body.actor, 403, "草稿未通過 checker，不能發布")
+            before = dict(session)
+            session.update(state=State.PUBLISHED.value)
+            store.save(session)
+            return respond(before, session, action="publish", actor=body.actor,
+                           detail=f"published, approved by {session['approver']}")
+
+    @app.post("/api/cancel")
+    def cancel(body: ActorBody | None = None) -> JSONResponse:
+        body = body or ActorBody()
+        with store.lock:
+            session = store.load()
+            if (refused := guard(session, "cancel", body.actor)):
+                return refused
+            before = dict(session)
+            session.update(state=State.CANCELLED.value)
+            store.save(session)
+            return respond(before, session, action="cancel", actor=body.actor)
+
+    @app.post("/api/reset")
+    def reset(body: ActorBody | None = None) -> JSONResponse:
+        body = body or ActorBody()
+        with store.lock:
+            session = store.load()
+            if (refused := guard(session, "reset", body.actor)):
+                return refused
+            fresh = _new_session(session["round"] + 1)
+            fresh["version"] = session["version"]
+            store.save(fresh)
+            return respond(session, fresh, action="reset", actor=body.actor, text=None)
+
+    return app

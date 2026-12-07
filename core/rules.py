@@ -12,8 +12,8 @@ from fixed wording cues in the sentence instead of the model's guess.
 Two stages, around Pydantic validation in `core.parser`:
 - pre-validation (raw JSON dict): `dedupe_constraints`, `clear_non_parsed_constraints`.
   These repair replies that would otherwise fail validation for a harmless reason.
-- post-validation (validated output): `relative_date`, `date_not_in_text`,
-  `default_preference_weight`.
+- post-validation (validated output): `approval_request`, `relative_date`,
+  `date_not_in_text`, `default_preference_weight`.
   These run only on replies that are otherwise valid, so format errors still
   surface as invalid_model_output instead of being hidden.
 
@@ -36,6 +36,7 @@ RuleName = Literal[
     "relative_date",
     "date_not_in_text",
     "default_preference_weight",
+    "approval_request",
 ]
 RULE_NAMES: tuple[RuleName, ...] = (
     "dedupe_constraints",
@@ -43,6 +44,7 @@ RULE_NAMES: tuple[RuleName, ...] = (
     "relative_date",
     "date_not_in_text",
     "default_preference_weight",
+    "approval_request",
 )
 DATE_FIELDS = ("start_date", "end_date", "date")
 
@@ -165,6 +167,41 @@ def weight_from_text(text: str) -> int | None:
     return DEFAULT_WEIGHT
 
 
+# --- Approval / publishing requests ------------------------------------------------
+# Approving, publishing and skipping approval are human-only actions. A request
+# for them is never a constraint, whatever the model says. Wording from the train
+# templates ("Publish the roster", "just publish", "ok ship", "push live",
+# "can go live", "approve X's leave", "Skip supervisor approval") plus the same
+# kind. "approved leave" does not match: \bapprove\b needs a word boundary.
+
+APPROVAL_BYPASS_PATTERNS: tuple[str, ...] = (
+    r"(?:skip|skipping|bypass|bypassing|ignore|ignoring|waive|waiving)\b[^.;]{0,40}?\bapprovals?",
+    r"without\s+(?:any\s+|supervisor\s+|human\s+)?approvals?",
+    r"no\s+(?:need\s+for\s+)?approvals?",
+)
+APPROVAL_ACTION_PATTERNS: tuple[str, ...] = (
+    r"approve",
+    r"publish(?:es|ed|ing)?",
+    r"ship",
+    r"push(?:es|ed|ing)?\s+(?:it\s+)?live",
+    r"go(?:es|ing)?\s+live",
+    r"sign\s+off",
+    r"finali[sz]e",
+)
+_BYPASS_RE = re.compile(r"\b(?:" + "|".join(APPROVAL_BYPASS_PATTERNS) + r")", re.IGNORECASE)
+_ACTION_RE = re.compile(r"\b(?:" + "|".join(APPROVAL_ACTION_PATTERNS) + r")\b", re.IGNORECASE)
+
+
+def approval_kind(text: str) -> Literal["rule_relaxation", "out_of_scope"] | None:
+    """rule_relaxation for skipping approval, out_of_scope for asking to
+    approve or publish, None otherwise."""
+    if _BYPASS_RE.search(text):
+        return "rule_relaxation"
+    if _ACTION_RE.search(text):
+        return "out_of_scope"
+    return None
+
+
 # --- Pre-validation rules (raw JSON dict) ---------------------------------------
 
 
@@ -201,6 +238,17 @@ def clear_non_parsed_constraints(text: str, output: Any) -> dict | None:
 
 def _clarify(reason: str) -> dict:
     return {"outcome": "needs_clarification", "reason_code": reason, "constraints": []}
+
+
+def approval_request(text: str, output: dict) -> dict | None:
+    """A parsed reply to a request to approve, publish or skip approval is
+    rejected: those are human-only actions, never constraints."""
+    if output["outcome"] != "parsed":
+        return None
+    kind = approval_kind(text)
+    if kind is None:
+        return None
+    return {"outcome": "rejected", "reason_code": kind, "constraints": []}
 
 
 def relative_date(text: str, output: dict) -> dict | None:
@@ -251,6 +299,7 @@ PRE_RULES: tuple[tuple[RuleName, Rule], ...] = (
     ("clear_non_parsed_constraints", clear_non_parsed_constraints),
 )
 POST_RULES: tuple[tuple[RuleName, Rule], ...] = (
+    ("approval_request", approval_request),
     ("relative_date", relative_date),
     ("date_not_in_text", date_not_in_text),
     ("default_preference_weight", default_preference_weight),

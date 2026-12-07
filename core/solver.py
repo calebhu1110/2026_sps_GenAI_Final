@@ -12,6 +12,7 @@ from typing import Literal
 
 from ortools.sat.python import cp_model
 
+from core.constraints import Resolved
 from core.models import (
     Assignment,
     Cert,
@@ -168,7 +169,7 @@ def _spread_var(
 
 
 def _add_objective(
-    model: cp_model.CpModel, scenario: Scenario, variables: _Variables
+    model: cp_model.CpModel, scenario: Scenario, variables: _Variables, extra_terms=()
 ) -> None:
     homes = {employee.id: employee.home_station for employee in scenario.employees}
     stations = {unit.id: unit.station for unit in scenario.units}
@@ -212,7 +213,50 @@ def _add_objective(
         sign = 1 if preference.kind == PreferenceKind.AVOID else -1
         objective += sign * WEIGHT_PREFERENCE * preference.weight * sum(shift_vars)
 
+    for term in extra_terms:
+        objective += term
     model.minimize(objective)
+
+
+def _add_requests(
+    model: cp_model.CpModel, scenario: Scenario, variables: _Variables, requests: Resolved
+) -> list:
+    """Supervisor-confirmed requests. Unavailability, pins and night caps are
+    hard; preferences come back as objective terms."""
+    for (employee_id, date, shift_type, _unit, _seat), var in variables.x.items():
+        if any(
+            u.employee_id == employee_id and u.blocks(date, shift_type)
+            for u in requests.unavailable
+        ):
+            model.add(var == 0)
+    for pin in requests.pins:
+        pin_vars = [
+            var
+            for (employee_id, date, shift_type, unit_id, _), var in variables.x.items()
+            if (employee_id, date, shift_type, unit_id)
+            == (pin.employee_id, pin.date, pin.shift_type, pin.unit_id)
+        ]
+        # No variable means the pin cannot be met (for example approved leave):
+        # sum([]) == 1 makes the model infeasible instead of silently dropping it.
+        model.add(sum(pin_vars) == 1)
+    for cap in requests.night_caps:
+        weeks: dict[int, list] = {}
+        for (employee_id, shift), shift_vars in variables.by_employee_shift.items():
+            if employee_id == cap.employee_id and shift.shift_type == ShiftType.NIGHT:
+                weeks.setdefault(scenario.week_index(shift.date), []).extend(shift_vars)
+        for week_vars in weeks.values():
+            model.add(sum(week_vars) <= cap.max_per_week)
+    terms = []
+    for wish in requests.wishes:
+        sign = 1 if wish.kind == PreferenceKind.AVOID else -1
+        for (employee_id, shift), shift_vars in variables.by_employee_shift.items():
+            if (
+                employee_id == wish.employee_id
+                and shift.shift_type == wish.shift_type
+                and wish.start_date <= shift.date <= wish.end_date
+            ):
+                terms.append(sign * WEIGHT_PREFERENCE * wish.weight * sum(shift_vars))
+    return terms
 
 
 def _configured_solver(time_limit_s: float, seed: int) -> cp_model.CpSolver:
@@ -284,12 +328,16 @@ def _diagnose_gaps(scenario: Scenario, time_limit_s: float, seed: int) -> list[G
 
 
 def solve(
-    scenario: Scenario, time_limit_s: float = 30, seed: int = 0
+    scenario: Scenario,
+    time_limit_s: float = 30,
+    seed: int = 0,
+    requests: Resolved | None = None,
 ) -> SolveResult:
     """Build a draft roster, or report why none exists.
 
     `time_limit_s` is CP-SAT's deterministic time, which approximates seconds
-    but does not vary with machine load.
+    but does not vary with machine load. `requests` are supervisor-confirmed
+    constraints (see core.constraints); hard ones are never relaxed.
     """
     model = cp_model.CpModel()
     variables = _create_variables(model, scenario)
@@ -297,7 +345,8 @@ def solve(
         seat_vars = variables.by_seat[(date, shift_type, unit.id, seat.name)]
         model.add(sum(seat_vars) == seat.count)
     _add_time_constraints(model, scenario, variables)
-    _add_objective(model, scenario, variables)
+    extra_terms = _add_requests(model, scenario, variables, requests) if requests else []
+    _add_objective(model, scenario, variables, extra_terms)
 
     solver = _configured_solver(time_limit_s, seed)
     status = solver.solve(model)
@@ -315,9 +364,7 @@ def solve(
             stats=stats,
         )
     if status == cp_model.INFEASIBLE:
-        return SolveResult(
-            status="infeasible",
-            gaps=_diagnose_gaps(scenario, time_limit_s, seed),
-            stats=stats,
-        )
+        # Gap diagnosis ignores requests, so with requests it would mislead.
+        gaps = [] if requests else _diagnose_gaps(scenario, time_limit_s, seed)
+        return SolveResult(status="infeasible", gaps=gaps, stats=stats)
     return SolveResult(status="unknown", stats=stats)
