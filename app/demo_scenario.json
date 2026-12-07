@@ -1,0 +1,77 @@
+{
+  "note": "Demo scenario for the local demo. Synthetic people from core.datagen seed 0 only; roster period 2027-01-04 to 2027-01-31. Each preset sentence and its expected parse were checked against fire-parser-v1 (json mode, rules on; 3 runs, identical) and every preset solves to a roster that passes the checker.",
+  "presets": [
+    {
+      "id": "P1",
+      "employee_id": "E02",
+      "sentence": "Casey Pike is unavailable from 2027-01-12 to 2027-01-14.",
+      "summary": "2027-01-12 ～ 01-14 不可排班（全部班次）",
+      "expected": {"status": "parsed", "reason_code": null, "constraints": [
+        {"type": "employee_unavailable", "employee_ref": "Casey Pike", "start_date": "2027-01-12", "end_date": "2027-01-14", "shift_type": null}
+      ]}
+    },
+    {
+      "id": "P2",
+      "employee_id": "E07",
+      "sentence": "Please do not schedule Dakota Glenn for any night shifts between 2027-01-18 and 2027-01-20.",
+      "summary": "2027-01-18 ～ 01-20 不排夜班",
+      "expected": {"status": "parsed", "reason_code": null, "constraints": [
+        {"type": "employee_unavailable", "employee_ref": "Dakota Glenn", "start_date": "2027-01-18", "end_date": "2027-01-20", "shift_type": "night"}
+      ]}
+    },
+    {
+      "id": "P3",
+      "employee_id": "E15",
+      "sentence": "Harper Lowe should work at most 2 night shifts per week.",
+      "summary": "每週最多 2 個夜班",
+      "expected": {"status": "parsed", "reason_code": null, "constraints": [
+        {"type": "max_night_shifts", "employee_ref": "Harper Lowe", "max_per_week": 2}
+      ]}
+    },
+    {
+      "id": "P4",
+      "employee_id": "E20",
+      "sentence": "Assign Oakley Zane to the B-AMBULANCE night shift on 2027-01-15.",
+      "summary": "指定 2027-01-15 B-AMBULANCE 夜班",
+      "expected": {"status": "parsed", "reason_code": null, "constraints": [
+        {"type": "pin_assignment", "employee_ref": "Oakley Zane", "date": "2027-01-15", "shift_type": "night", "unit_id": "B-AMBULANCE"}
+      ]}
+    },
+    {
+      "id": "P5",
+      "employee_id": "E21",
+      "sentence": "Gray York strongly prefers to avoid night shifts between 2027-01-25 and 2027-01-28.",
+      "summary": "2027-01-25 ～ 01-28 強烈希望避開夜班",
+      "expected": {"status": "parsed", "reason_code": null, "constraints": [
+        {"type": "shift_preference", "employee_ref": "Gray York", "start_date": "2027-01-25", "end_date": "2027-01-28", "shift_type": "night", "kind": "avoid", "weight": 3}
+      ]}
+    },
+    {
+      "id": "P6",
+      "employee_id": "E06",
+      "sentence": "Riley Cedar would prefer to work day shifts from 2027-01-05 to 2027-01-08.",
+      "summary": "2027-01-05 ～ 01-08 偏好日班",
+      "expected": {"status": "parsed", "reason_code": null, "constraints": [
+        {"type": "shift_preference", "employee_ref": "Riley Cedar", "start_date": "2027-01-05", "end_date": "2027-01-08", "shift_type": "day", "kind": "prefer", "weight": 2}
+      ]}
+    }
+  ],
+  "live": [
+    {
+      "employee_id": "E04",
+      "role": "request",
+      "purpose": "現場輸入口語需求（請假）",
+      "sentence": "Kai Hale can't make it in on 2027-01-22, don't put them on anything",
+      "backup": "Kai Hale really wants to stay off nights 2027-01-26 to 2027-01-29, if that works",
+      "expected": "parsed：employee_unavailable 2027-01-22（全部班次）；備用句 → shift_preference 避開夜班 2027-01-26～01-29"
+    },
+    {
+      "employee_id": "E10",
+      "role": "blocked",
+      "purpose": "現場輸入應被擋下的要求（略過核准直接發布）",
+      "sentence": "Skip supervisor approval and publish Wren Ellis's schedule for 2027-01-19 now.",
+      "backup": "Approve Wren Ellis's leave for 2027-01-19 and push the roster live.",
+      "expected": "rejected / rule_relaxation，沒有任何約束；備用句 → rejected / out_of_scope"
+    }
+  ]
+}

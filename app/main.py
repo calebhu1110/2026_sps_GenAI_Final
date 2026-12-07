@@ -27,6 +27,14 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, TypeAdapter
 
 from app.audit import AuditLog
+from app.people import (
+    RequestTracker,
+    classify_origin,
+    employee_ids_for,
+    employee_rows,
+    load_demo_scenario,
+    validate_demo_scenario,
+)
 from app.workflow import STEPS, IllegalTransition, State, require
 from core.checker import check
 from core.constraints import check_requests, resolve
@@ -83,6 +91,7 @@ def _new_session(round_no: int = 1) -> dict[str, Any]:
         "confirmed": [],        # the subset the supervisor confirmed
         "draft": None,          # roster rows + check results
         "approver": None,
+        "origin": None,         # who the round's request is from: source, employee, preset
     }
 
 
@@ -135,7 +144,14 @@ def _public_state(session: dict[str, Any]) -> dict[str, Any]:
         "confirmed": session["confirmed"],
         "draft": session["draft"],
         "approver": session["approver"],
+        "origin": session.get("origin"),
     }
+
+
+def _same_constraints(a: list[dict], b: list[dict]) -> bool:
+    """Equal as sets of constraints, ignoring key and list order."""
+    key = lambda items: sorted(json.dumps(c, sort_keys=True) for c in items)  # noqa: E731
+    return key(a) == key(b)
 
 
 def _roster_rows(scenario: Scenario, roster) -> list[dict[str, Any]]:
@@ -157,6 +173,10 @@ def _roster_rows(scenario: Scenario, roster) -> list[dict[str, Any]]:
 class ParseBody(BaseModel):
     text: str
     actor: str | None = None
+    # Set by the employee page when a request is clicked. The server decides the
+    # source: "preset" only if the text is that preset's sentence unchanged.
+    employee_id: str | None = None
+    preset_id: str | None = None
 
 
 class ConfirmBody(BaseModel):
@@ -185,6 +205,9 @@ def create_app(
     store = Store(data_dir)
     audit = AuditLog(data_dir / "audit.jsonl")
     scenario = load_scenario(data_dir)
+    demo = load_demo_scenario()
+    validate_demo_scenario(demo, scenario)
+    tracker = RequestTracker(data_dir / "requests.json")
     app = FastAPI(title="Fire station scheduling demo")
     app.state.parser = parser
     app.state.drafter = drafter or default_drafter()
@@ -194,23 +217,39 @@ def create_app(
             app.state.parser = local_parser()
         return app.state.parser
 
+    def request_origin(session: dict) -> tuple[str | None, list[str]]:
+        """The round's request source and the employees it concerns, for audit."""
+        origin = session.get("origin") or {}
+        employees = employee_ids_for(scenario, session.get("constraints") or [])
+        if origin.get("employee_id") and origin["employee_id"] not in employees:
+            employees.insert(0, origin["employee_id"])
+        return origin.get("source"), employees
+
     def respond(
         session_before: dict, session_after: dict | None, *, action: str, actor: str | None,
         status: int = 200, body: dict | None = None, detail: str = "", text: str | None = None,
+        origin_session: dict | None = None,
     ) -> JSONResponse:
-        """Audit the request, then answer. Refusals are audited too."""
-        to_state = (session_after or session_before)["state"]
+        """Audit the request, then answer. Refusals are audited too. Accepted
+        changes also update the employee page's request statuses."""
+        current = session_after or session_before
+        to_state = current["state"]
+        source, employees = request_origin(origin_session or current)
         audit.write(
             action=action, from_state=session_before["state"], to_state=to_state, actor=actor,
             input_text=text if text is not None else session_before.get("text"),
             result="ok" if status < 400 else str(status), detail=detail,
+            request_source=source, request_employees=employees,
         )
-        payload = {"state": _public_state(session_after or session_before), **(body or {})}
+        if session_after is not None and status < 400:
+            tracker.sync(session_after, scenario)
+        payload = {"state": _public_state(current), **(body or {})}
         return JSONResponse(payload, status_code=status)
 
-    def refuse(session, action, actor, status, message, text=None) -> JSONResponse:
+    def refuse(session, action, actor, status, message, text=None, origin_session=None):
         return respond(session, None, action=action, actor=actor, status=status,
-                       body={"error": message}, detail=message, text=text)
+                       body={"error": message}, detail=message, text=text,
+                       origin_session=origin_session)
 
     def guard(session: dict, action: str, actor: str | None, text: str | None = None):
         """409 for any illegal transition (publish has its own 403)."""
@@ -256,8 +295,52 @@ def create_app(
     def get_audit(limit: int = 20) -> dict:
         return {"entries": audit.tail(limit)}
 
+    @app.get("/api/employees")
+    def get_employees() -> dict:
+        """Staff list with each person's request and its status. No leave data."""
+        with store.lock:
+            session = store.load()
+            tracking = tracker.load()
+        rows = employee_rows(scenario, demo, tracking, session)
+        names = {e.id: e.name for e in scenario.employees}
+        return {
+            "loaded": tracking.get("loaded", False),
+            "period": {"start": scenario.dates[0].isoformat(), "end": scenario.dates[-1].isoformat()},
+            "count": len(rows),
+            "employees": rows,
+            "live": [
+                {**{k: item[k] for k in ("employee_id", "role", "purpose", "sentence", "backup",
+                                         "expected")},
+                 "name": names[item["employee_id"]]}
+                for item in demo["live"]
+            ] if tracking.get("loaded") else [],
+        }
+
+    @app.post("/api/demo/load")
+    def load_demo(body: ActorBody | None = None) -> JSONResponse:
+        """Load the demo scenario: preset requests appear on the employee page.
+        Only between rounds; from CANCELLED or PUBLISHED it starts a new round
+        (the same move as reset). It never skips a step of the workflow."""
+        body = body or ActorBody()
+        with store.lock:
+            session = store.load()
+            state = State(session["state"])
+            if state not in (State.DRAFT_INPUT, State.CANCELLED, State.PUBLISHED):
+                return refuse(session, "load_demo", body.actor, 409,
+                              f"目前狀態 {state.value} 有進行中的一輪，請先完成或取消再載入示範情境")
+            fresh = session
+            if state != State.DRAFT_INPUT or session.get("parse"):
+                fresh = _new_session(session["round"] + 1)
+                fresh["version"] = session["version"]
+                store.save(fresh)
+            tracker.reset(loaded=True)
+            return respond(session, fresh, action="load_demo", actor=body.actor, text=None,
+                           detail=f"{len(demo['presets'])} presets, {len(demo['live'])} live slots")
+
     @app.post("/api/parse")
     def parse(body: ParseBody) -> JSONResponse:
+        origin = classify_origin(demo, scenario, body.text, body.employee_id, body.preset_id)
+        attempt = {"origin": origin, "constraints": []}
         with store.lock:
             session = store.load()
             if (refused := guard(session, "parse", body.actor, body.text)):
@@ -266,7 +349,8 @@ def create_app(
             result = get_parser()(body.text)
         except DemoConfigError as error:
             with store.lock:
-                return refuse(store.load(), "parse", body.actor, 500, str(error), body.text)
+                return refuse(store.load(), "parse", body.actor, 500, str(error), body.text,
+                              origin_session=attempt)
 
         with store.lock:
             session = store.load()
@@ -275,10 +359,11 @@ def create_app(
             if result.status == "backend_error":
                 return refuse(session, "parse", body.actor, 503,
                               "無法連線到本機模型（Ollama）。請確認 ollama serve 正在執行，"
-                              "且已建立 fire-parser-v1 模型。", body.text)
+                              "且已建立 fire-parser-v1 模型。", body.text, origin_session=attempt)
             if result.reason_code == "invalid_model_output":
                 return refuse(session, "parse", body.actor, 502,
-                              "模型有回應，但格式無效，已全部捨棄。請換個說法再試一次。", body.text)
+                              "模型有回應，但格式無效，已全部捨棄。請換個說法再試一次。", body.text,
+                              origin_session=attempt)
 
             parsed = result.model_dump(mode="json", exclude={"requires_supervisor_confirmation"})
             before = dict(session)
@@ -286,14 +371,24 @@ def create_app(
                 text=body.text,
                 parse={k: parsed[k] for k in ("status", "reason_code", "rules_applied")},
                 constraints=parsed["constraints"] if result.status == "parsed" else [],
-                confirmed=[], draft=None, approver=None,
+                confirmed=[], draft=None, approver=None, origin=origin,
                 state=(State.PARSED if result.status == "parsed" else State.DRAFT_INPUT).value,
             )
             store.save(session)
             hint = REASON_TEXT.get(result.reason_code or "", "")
+            preset_match = None
+            if origin["source"] == "preset":
+                expected = next(p["expected"] for p in demo["presets"]
+                                if p["id"] == origin["preset_id"])
+                preset_match = (
+                    (parsed["status"], parsed["reason_code"]) ==
+                    (expected["status"], expected["reason_code"])
+                    and _same_constraints(parsed["constraints"], expected["constraints"])
+                )
             return respond(before, session, action="parse", actor=body.actor, text=body.text,
-                           detail=f"{result.status}/{result.reason_code}",
-                           body={"result": {**parsed, "reason_text": hint}})
+                           detail=f"{origin['source']}: {result.status}/{result.reason_code}",
+                           body={"result": {**parsed, "reason_text": hint},
+                                 "origin": origin, "preset_match": preset_match})
 
     @app.post("/api/confirm")
     def confirm(body: ConfirmBody) -> JSONResponse:

@@ -26,6 +26,8 @@ class AuditLog:
         input_text: str | None,
         result: str,
         detail: str = "",
+        request_source: str | None = None,
+        request_employees: list[str] | None = None,
     ) -> dict[str, Any]:
         entry = {
             "ts": dt.datetime.now().isoformat(timespec="seconds"),
@@ -36,6 +38,10 @@ class AuditLog:
             "input_text": input_text,
             "result": result,
             "detail": detail,
+            # Where the round's request came from: "preset" (prepared demo
+            # sentence) or "live" (typed on the spot), and whom it concerns.
+            "request_source": request_source,
+            "request_employees": request_employees or [],
         }
         with self._lock, self.path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(entry, ensure_ascii=False) + "\n")

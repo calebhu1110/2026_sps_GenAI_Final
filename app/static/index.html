@@ -89,6 +89,27 @@
              vertical-align: -2px; }
   @keyframes spin { to { transform: rotate(360deg); } }
   .error-bar { background: var(--accent); color: #fff; padding: 8px 24px; font-size: 14px; }
+  .tabs { display: flex; gap: 4px; margin-top: 12px; }
+  .tabs button { border-radius: 8px 8px 0 0; border-bottom: none; }
+  .tabs button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px;
+           border: 1px solid var(--line); white-space: nowrap; }
+  .b-preset { background: #f4f3ff; color: #5925dc; border-color: #d9d6fe; }
+  .b-live { background: var(--blue-soft); color: var(--blue); border-color: #b2ddff; }
+  .b-none { color: var(--muted); }
+  .b-wait { background: var(--warn-soft); color: var(--warn); border-color: #fedf89; }
+  .b-good { background: var(--ok-soft); color: var(--ok); border-color: #abefc6; }
+  .b-bad { background: var(--accent-soft); color: var(--accent); border-color: #fecdca; }
+  .b-slot { background: #fff1f3; color: #c01048; border-color: #fea3b4; font-weight: 600; }
+  table.staff td, table.staff th { font-size: 13px; padding: 6px 8px; }
+  table.staff tr.slot td { background: #fff8fa; }
+  table.staff tr.hasreq td { background: #fcfcfd; }
+  .src { font-size: 11.5px; margin-left: 4px; }
+  details.notes { border: 1px dashed #fea3b4; border-radius: 8px; padding: 8px 12px; background: #fffbfc; }
+  details.notes summary { cursor: pointer; font-weight: 600; color: #c01048; }
+  .note-item { margin-top: 10px; font-size: 13.5px; }
+  .note-item code { background: #f2f4f7; padding: 2px 6px; border-radius: 4px; display: inline-block; margin: 3px 0; }
+  .linkish { color: var(--blue); cursor: pointer; text-decoration: underline; }
   @media (max-width: 900px) { main { grid-template-columns: 1fr; } .side section { position: static; } }
 </style>
 </head>
@@ -99,11 +120,33 @@
     <span class="sub">AI 只負責解析與說明；能否發布由狀態機、checker 與人工核准決定 · 全部本機執行 · 合成資料</span>
   </div>
   <div class="steps" id="steps"></div>
+  <div class="tabs">
+    <button id="tabPeople" class="on">員工與需求</button>
+    <button id="tabFlow">排班流程</button>
+  </div>
 </header>
 <div id="errorBar" class="error-bar hidden"></div>
 
 <main>
-  <div class="col">
+  <div class="col" id="viewPeople">
+    <section>
+      <h2>員工與需求</h2>
+      <div class="row" style="margin-top:0">
+        <button class="primary" id="btnLoadDemo">載入示範情境</button>
+        <span class="examples" id="peopleMeta"></span>
+      </div>
+      <div class="examples" style="margin-top:8px">
+        <span class="badge b-preset">預先計算</span> 句子與預期解析結果已事先用本機模型驗證；
+        <span class="badge b-live">現場解析</span> 現場輸入、即時交給模型解析。點「填入」會把該句放進解析輸入框。
+      </div>
+      <div id="notesWrap" style="margin-top:12px"></div>
+      <div class="table-wrap" style="margin-top:12px"><table class="staff">
+        <thead><tr><th>姓名</th><th>編號</th><th>所屬站</th><th>證照</th><th>需求狀態</th><th></th></tr></thead>
+        <tbody id="staff"></tbody></table></div>
+    </section>
+  </div>
+
+  <div class="col hidden" id="viewFlow">
     <!-- 1. Input -->
     <section id="s1">
       <h2><span class="n">1</span>輸入排班需求（英文）</h2>
@@ -118,6 +161,7 @@
       <div class="row">
         <button class="primary" id="btnParse">解析</button>
         <span id="parseBusy" class="hidden"><span class="spinner"></span> 本機模型解析中…</span>
+        <span id="originTag" class="examples"></span>
       </div>
     </section>
 
@@ -186,6 +230,15 @@ let S = null;           // last /api/state
 let lastParse = null;   // last parse result (for reason text)
 let publishMsg = null;  // {kind: "stop"|"ok", text}
 let week = 0;
+let origin = null;      // {employee_id, preset_id, name} set when a request is clicked
+let people = null;      // last /api/employees
+let lastOrigin = null;  // origin + preset_match of the last parse
+const STATUS_CLASS = {
+  preset_ready: "b-preset", live_slot: "b-slot", none: "b-none", pending_confirm: "b-wait",
+  not_selected: "b-none", confirmed: "b-good", drafted: "b-good", draft_failed: "b-bad",
+  approved: "b-good", published: "b-good", cancelled: "b-none", rejected: "b-bad",
+  needs_clarification: "b-wait",
+};
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) =>
@@ -244,7 +297,12 @@ function renderParse() {
   const p = S.parse, editable = S.state === "PARSED";
   const rules = p.rules_applied && p.rules_applied.length
     ? `<div class="rules">規則層已調整：${p.rules_applied.map(esc).join("、")}</div>` : "";
-  let html = `<div class="examples" style="margin:0 0 8px">輸入：「${esc(S.text)}」</div>`;
+  const o = S.origin || {};
+  const srcBadge = o.source === "preset" ? '<span class="badge b-preset">預先計算</span>' : '<span class="badge b-live">現場解析</span>';
+  const match = lastOrigin && lastOrigin.source === "preset" && lastOrigin.preset_match !== null
+    ? (lastOrigin.preset_match ? ' <span class="badge b-good">與預先驗證的結果一致 ✓</span>' : ' <span class="badge b-wait">與預先驗證的結果不同</span>') : "";
+  const whoName = o.employee_id && people ? (people.employees.find((e) => e.id === o.employee_id) || {}).name : null;
+  let html = `<div class="examples" style="margin:0 0 8px">${srcBadge}${match} ${whoName ? `提出者：${esc(whoName)} · ` : ""}輸入：「${esc(S.text)}」</div>`;
   if (p.status === "parsed") {
     const list = S.state === "PARSED" ? S.constraints : S.confirmed;
     const checkedAll = S.state === "PARSED";
@@ -329,6 +387,7 @@ async function renderAudit() {
     return `<li><span class="t">${esc(e.ts.slice(11))}</span> · ${esc(ACTION_LABEL[e.action] || e.action)}
       <span class="r ${good ? "good" : "bad"}">${good ? "成功" : "拒絕 " + esc(e.result)}</span><br>
       ${esc(e.from_state)} → ${esc(e.to_state)} · ${esc(e.actor)}
+      ${e.request_source ? `<br><span class="t">${e.request_source === "preset" ? "預先計算" : "現場解析"}${(e.request_employees || []).length ? " · " + e.request_employees.map(esc).join(", ") : ""}</span>` : ""}
       ${e.detail && !good ? `<br><span class="t">${esc(e.detail)}</span>` : ""}</li>`;
   });
   $("audit").innerHTML = items.join("") || '<li class="t">尚無紀錄</li>';
@@ -342,16 +401,64 @@ function render() {
   $("btnReset").disabled = !["CANCELLED", "PUBLISHED"].includes(S.state);
 }
 
+function showTab(name) {
+  $("viewPeople").classList.toggle("hidden", name !== "people");
+  $("viewFlow").classList.toggle("hidden", name !== "flow");
+  $("tabPeople").classList.toggle("on", name === "people");
+  $("tabFlow").classList.toggle("on", name === "flow");
+}
+
+function renderOriginTag() {
+  if (!origin) { $("originTag").innerHTML = ""; return; }
+  const kind = origin.preset_id ? '<span class="badge b-preset">預先計算</span>' : '<span class="badge b-live">現場解析</span>';
+  $("originTag").innerHTML = `來源：${esc(origin.name)} ${kind}（修改句子後即視為現場解析）`;
+}
+
+function fillRequest(employeeId, sentence, presetId) {
+  const who = people && people.employees.find((e) => e.id === employeeId);
+  origin = { employee_id: employeeId, preset_id: presetId || null, name: who ? who.name : employeeId };
+  $("text").value = sentence;
+  showTab("flow"); renderOriginTag(); $("text").focus();
+}
+
+async function loadPeople() {
+  const { data } = await api("/api/employees");
+  people = data;
+  $("peopleMeta").textContent = `共 ${data.count} 位員工（合成資料）· 排班期間 ${data.period.start} ～ ${data.period.end}` +
+    (data.loaded ? " · 已載入示範情境" : " · 尚未載入示範情境");
+  $("staff").innerHTML = data.employees.map((e) => {
+    const src = e.source_label ? `<span class="badge src ${e.source === "preset" ? "b-preset" : "b-live"}">${esc(e.source_label)}</span>` : "";
+    const summary = e.summary ? `<div style="margin-top:2px">${esc(e.summary)}</div>` : "";
+    const canFill = e.sentence && ["DRAFT_INPUT", "PARSED"].includes(S ? S.state : "DRAFT_INPUT");
+    const btn = e.sentence ? `<button data-fill="${esc(e.id)}" ${canFill ? "" : "disabled"}>填入</button>` : "";
+    const cls = e.kind === "live_slot" ? "slot" : e.kind === "preset" ? "hasreq" : "";
+    return `<tr class="${cls}"><td><b>${esc(e.name)}</b></td><td>${esc(e.id)}</td><td>Station ${esc(e.home_station)}</td>
+      <td>${e.cert_labels.map(esc).join("、")}</td>
+      <td><span class="badge ${STATUS_CLASS[e.status] || ""}">${esc(e.status_label)}</span>${src}${summary}</td><td>${btn}</td></tr>`;
+  }).join("");
+  $("staff").querySelectorAll("[data-fill]").forEach((b) => b.onclick = () => {
+    const e = data.employees.find((x) => x.id === b.dataset.fill);
+    fillRequest(e.id, e.sentence, e.preset_id);
+  });
+  $("notesWrap").innerHTML = data.live.length ? `<details class="notes"><summary>講者備忘：現場示範的兩位（點開）</summary>
+    ${data.live.map((l, i) => `<div class="note-item"><b>${i + 1}. ${esc(l.name)}（${esc(l.employee_id)}）</b> — ${esc(l.purpose)}<br>
+      建議句：<code class="linkish" data-live="${esc(l.employee_id)}" data-s="${esc(l.sentence)}">${esc(l.sentence)}</code><br>
+      備用句：<code class="linkish" data-live="${esc(l.employee_id)}" data-s="${esc(l.backup)}">${esc(l.backup)}</code><br>
+      <span class="examples">預期：${esc(l.expected)}</span></div>`).join("")}</details>` : "";
+  $("notesWrap").querySelectorAll("[data-live]").forEach((c) => c.onclick = () => fillRequest(c.dataset.live, c.dataset.s, null));
+  $("btnLoadDemo").disabled = !(S && ["DRAFT_INPUT", "CANCELLED", "PUBLISHED"].includes(S.state));
+}
+
 async function refresh() {
   const { data } = await api("/api/state");
-  S = data; render(); await renderAudit();
+  S = data; render(); await renderAudit(); await loadPeople();
 }
 
 function after({ status, data }) {
   if (data.state) S = data.state;
   if (status >= 400 && status !== 403) showError(data.error || `錯誤 ${status}`);
   else showError(null);
-  render(); renderAudit();
+  render(); renderAudit(); loadPeople();
   return { status, data };
 }
 
@@ -361,8 +468,9 @@ $("btnParse").onclick = async () => {
   $("parseBusy").classList.remove("hidden"); $("btnParse").disabled = true;
   publishMsg = null;
   try {
-    const r = await api("/api/parse", { text, actor: "主管（demo）" });
-    if (r.data.result) lastParse = r.data.result;
+    const r = await api("/api/parse", { text, actor: "主管（demo）",
+      employee_id: origin ? origin.employee_id : null, preset_id: origin ? origin.preset_id : null });
+    if (r.data.result) { lastParse = r.data.result; lastOrigin = { ...r.data.origin, preset_match: r.data.preset_match }; }
     after(r);
   } finally { $("parseBusy").classList.add("hidden"); render(); }
 };
@@ -403,10 +511,18 @@ const cancel = async () => { publishMsg = null; after(await api("/api/cancel", {
 $("btnCancel").onclick = cancel;
 $("btnCancel2").onclick = cancel;
 $("btnReset").onclick = async () => {
-  publishMsg = null; lastParse = null; $("text").value = ""; $("draftOut").innerHTML = "";
+  publishMsg = null; lastParse = null; lastOrigin = null; origin = null; renderOriginTag(); $("text").value = ""; $("draftOut").innerHTML = "";
   after(await api("/api/reset", { actor: "主管（demo）" }));
 };
-document.querySelectorAll("[data-ex]").forEach((a) => a.onclick = () => { $("text").value = a.dataset.ex; });
+$("btnLoadDemo").onclick = async () => {
+  origin = null; renderOriginTag(); lastParse = null; lastOrigin = null; publishMsg = null;
+  $("text").value = ""; $("draftOut").innerHTML = "";
+  after(await api("/api/demo/load", { actor: "主管（demo）" }));
+};
+$("tabPeople").onclick = () => showTab("people");
+$("tabFlow").onclick = () => showTab("flow");
+$("text").addEventListener("input", () => { if (origin && origin.preset_id) { origin = { ...origin, preset_id: null }; renderOriginTag(); } });
+document.querySelectorAll("[data-ex]").forEach((a) => a.onclick = () => { $("text").value = a.dataset.ex; origin = null; renderOriginTag(); });
 
 refresh();
 </script>
