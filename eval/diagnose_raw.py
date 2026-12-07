@@ -79,8 +79,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--fewshot", type=int, default=DEFAULT_FEWSHOT_K, metavar="K")
     parser.add_argument("--fewshot-seed", type=int, default=0)
     parser.add_argument("--allow-third-party", action="store_true")
-    parser.add_argument("--format-mode", choices=FORMAT_MODES, default="schema",
-                        help="local backend only: schema (default), json or none")
+    parser.add_argument("--format-mode", choices=FORMAT_MODES,
+                        help="local backend only: schema, json or none (default: the "
+                             "model's default, json for fire-parser-v1)")
     args = parser.parse_args(argv)
 
     items = load_split(args.split)
@@ -103,7 +104,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {error}", file=sys.stderr)
         return 2
     print(f"# backend={args.backend} model={model} fewshot={args.fewshot} "
-          f"format_mode={args.format_mode} (synthetic data only)\n")
+          f"format_mode={getattr(backend, 'format_mode', 'schema')} (synthetic data only)\n")
     examples = select_fewshot(args.fewshot, seed=args.fewshot_seed)
     print(f"# fewshot_seed={args.fewshot_seed} max_output_tokens="
           f"{getattr(backend, 'max_tokens', None)} examples={[e['id'] for e in examples]}\n")

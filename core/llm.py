@@ -35,6 +35,18 @@ DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b"
 FormatMode = Literal["schema", "json", "none"]
 FORMAT_MODES: tuple[FormatMode, ...] = ("schema", "json", "none")
 DEFAULT_FORMAT_MODE: FormatMode = "schema"
+# Per-model defaults, used only when no mode is given explicitly (argument or
+# LOCAL_FORMAT_MODE). fire-parser-v1 is served by Ollama's llama-server path,
+# which decodes schema keys alphabetically, unlike its training labels; its
+# fine-tuning already teaches the reply shape, so it gets plain JSON mode.
+MODEL_FORMAT_MODES: dict[str, FormatMode] = {"fire-parser-v1": "json"}
+
+
+def default_format_mode(model: str) -> FormatMode:
+    """The format mode for a model when none is set: its entry in
+    MODEL_FORMAT_MODES (":latest" ignored), otherwise schema."""
+    name = model.removesuffix(":latest")
+    return MODEL_FORMAT_MODES.get(name, DEFAULT_FORMAT_MODE)
 
 
 class BackendConfigError(Exception):
@@ -145,8 +157,10 @@ class LocalBackend:
         model: str,
         client: httpx.Client | None = None,
         max_tokens: int = DEFAULT_LOCAL_MAX_TOKENS,
-        format_mode: FormatMode = DEFAULT_FORMAT_MODE,
+        format_mode: FormatMode | None = None,
     ) -> None:
+        if format_mode is None:
+            format_mode = default_format_mode(model)
         if format_mode not in FORMAT_MODES:
             raise BackendConfigError(
                 f"unknown format mode {format_mode!r}; use one of {', '.join(FORMAT_MODES)}"
@@ -233,9 +247,11 @@ def local_max_tokens() -> int:
     return int(raw)
 
 
-def local_format_mode() -> FormatMode:
-    """The local backend's format mode, from LOCAL_FORMAT_MODE (default schema)."""
-    raw = os.environ.get("LOCAL_FORMAT_MODE", "").strip().lower() or DEFAULT_FORMAT_MODE
+def local_format_mode() -> FormatMode | None:
+    """LOCAL_FORMAT_MODE if set; None means "use the model's default"."""
+    raw = os.environ.get("LOCAL_FORMAT_MODE", "").strip().lower()
+    if not raw:
+        return None
     if raw not in FORMAT_MODES:
         raise BackendConfigError(f"LOCAL_FORMAT_MODE must be one of {', '.join(FORMAT_MODES)}")
     return raw  # type: ignore[return-value]

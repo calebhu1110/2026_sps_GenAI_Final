@@ -7,8 +7,10 @@ whitelist is rejected, and even valid output has no effect until a supervisor
 confirms it.
 
 Between the model and the result sit deterministic rules (`core.rules`). They
-only make the output more conservative (drop constraints, or downgrade
-"parsed" to "needs_clarification") and never add or alter a constraint field.
+never add a constraint and never turn a clarification or rejection into
+"parsed". Most only make the output more conservative (drop constraints, or
+downgrade "parsed" to "needs_clarification"); one, default_preference_weight,
+sets a shift_preference's weight from fixed wording cues.
 Which rules changed the result is recorded in `ParseResult.rules_applied`.
 They are on by default; `rules=False` or env PARSER_RULES=off turns them off.
 """

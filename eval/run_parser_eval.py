@@ -156,9 +156,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--fewshot-seed", type=int, default=0,
                         help="seed for picking and ordering few-shot examples")
     parser.add_argument("--limit", type=int, help="evaluate a fixed sample of N items")
-    parser.add_argument("--format-mode", choices=FORMAT_MODES, default="schema",
-                        help="local backend only: schema (strict json_schema, default), "
-                             "json (format json, no schema) or none (no constraint)")
+    parser.add_argument("--format-mode", choices=FORMAT_MODES,
+                        help="local backend only: schema (strict json_schema), json (format "
+                             "json, no schema) or none (no constraint). Default: "
+                             "LOCAL_FORMAT_MODE, else the model's default (json for "
+                             "fire-parser-v1, schema otherwise)")
     parser.add_argument("--rules", choices=("on", "off"), default="on",
                         help="deterministic rules after the model (core.rules; default on)")
     parser.add_argument("--out", type=Path, help="output path without extension")
@@ -182,6 +184,9 @@ def main(argv: list[str] | None = None) -> int:
     if interval is None:
         interval = DEFAULT_THIRD_PARTY_INTERVAL_S if args.backend in THIRD_PARTY else 0.0
     max_output_tokens = getattr(backend, "max_tokens", None)
+    # The mode actually used (explicit, env or model default); third-party
+    # backends always send the schema.
+    format_mode = getattr(backend, "format_mode", "schema")
     if interval > 0:
         backend = RateLimitedBackend(backend, interval)
 
@@ -193,7 +198,7 @@ def main(argv: list[str] | None = None) -> int:
         "fewshot_seed": args.fewshot_seed,
         "limit": args.limit,
         "rules": args.rules,
-        "format_mode": args.format_mode,
+        "format_mode": format_mode,
         # Output token cap actually sent; None means the backend sets no cap.
         "max_output_tokens": max_output_tokens,
         "min_interval_s": interval,

@@ -419,7 +419,8 @@ GEMMA_CASES = [
         "clarify_relative_date.formal.2#01",
         "Please assign Finley Jarvis to the B-AMBULANCE day shift on January 19.",
         '{"outcome": "parsed", "reason_code": null, "constraints": [{"employee_ref": "Finley Jarvis", "start_date": "2024-01-19", "end_date": "2024-01-19", "type": "shift_preference", "shift_type": "day", "kind": "prefer","weight": 2}]}',
-        ("needs_clarification", "missing_field", ["date_not_in_text"]),
+        # "January 19" has no year: an incomplete date, so relative_date.
+        ("needs_clarification", "relative_date", ["date_not_in_text"]),
     ),
     (  # the same constraint five times (its type is still wrong: left to fine-tuning)
         "pin_assignment.formal.2#03",

@@ -483,6 +483,7 @@ def test_unknown_format_mode_is_rejected():
 
 
 @pytest.mark.parametrize("value,mode", [(None, "schema"), ("json", "json"), ("NONE", "none")])
+# LOCAL_MODEL is qwen3:4b here, whose default is schema.
 def test_format_mode_from_env(local_env, monkeypatch, value, mode):
     if value is None:
         monkeypatch.delenv("LOCAL_FORMAT_MODE", raising=False)
@@ -495,3 +496,24 @@ def test_invalid_format_mode_env_is_an_error(local_env, monkeypatch):
     monkeypatch.setenv("LOCAL_FORMAT_MODE", "xml")
     with pytest.raises(BackendConfigError):
         get_backend("local")
+
+
+def test_fire_parser_defaults_to_json_and_others_to_schema():
+    assert LocalBackend(LOCAL_URL, "fire-parser-v1").format_mode == "json"
+    assert LocalBackend(LOCAL_URL, "fire-parser-v1:latest").format_mode == "json"
+    assert LocalBackend(LOCAL_URL, "llama3.2:3b").format_mode == "schema"
+    assert LocalBackend(LOCAL_URL, "fire-parser-v1", format_mode="schema").format_mode == "schema"
+
+
+def test_fire_parser_default_request_has_no_schema():
+    endpoint = _FakeEndpoint()
+    LocalBackend(LOCAL_URL, "fire-parser-v1", client=endpoint.client()).complete_json(
+        "sys", "usr", SCHEMA
+    )
+    body = json.loads(endpoint.requests[0].content)
+    assert body["response_format"] == {"type": "json_object"}
+
+
+def test_fire_parser_from_env_defaults_to_json(local_env, monkeypatch):
+    monkeypatch.setenv("LOCAL_MODEL", "fire-parser-v1")
+    assert get_backend("local").format_mode == "json"

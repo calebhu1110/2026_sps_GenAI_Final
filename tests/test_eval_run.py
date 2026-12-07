@@ -9,7 +9,13 @@ import pytest
 
 import eval.backends
 import eval.run_parser_eval as runner
-from core.llm import BackendConfigError, BackendError, LocalBackend, MockBackend
+from core.llm import (
+    BackendConfigError,
+    BackendError,
+    LocalBackend,
+    MockBackend,
+    default_format_mode,
+)
 from core.parser import SYSTEM_PROMPT
 from core.rules import RULE_NAMES
 from eval.backends import (
@@ -47,9 +53,11 @@ def _config(**overrides):
 
 
 def test_perfect_backend_scores_100_percent():
+    # Tests the scorer, so the rules are off: default_preference_weight is a
+    # wording heuristic and may disagree with some held-out gold weights.
     items = runner.select_items(load_split("dev"), None)
     mock = MockBackend(*(_gold_reply(item) for item in items))
-    records, summary = evaluate(mock, _config())
+    records, summary = evaluate(mock, _config(rules="off"))
     assert summary["n"] == len(items) == 80
     assert summary["exact_accuracy"] == 1.0
     assert summary["schema_valid_rate"] == 1.0
@@ -340,7 +348,8 @@ def test_cli_rules_flag_reaches_the_parser(tmp_path, monkeypatch, flag, expected
     assert f"rules={flag}" in table
     fired = 1 if flag == "on" else 0
     assert (f"| Rules fired (by rule) | dedupe_constraints=0, clear_non_parsed_constraints="
-            f"{fired}, relative_date=0, date_not_in_text=0 (items: {fired}) |") in table
+            f"{fired}, relative_date=0, date_not_in_text=0, default_preference_weight=0 "
+            f"(items: {fired}) |") in table
 
 
 def test_cli_default_rules_on_and_named_in_file(tmp_path, monkeypatch):
@@ -371,6 +380,8 @@ def _capture_build(monkeypatch, module, mock):
 
     def fake_build(*args, **kwargs):
         seen.update(kwargs)
+        # Like LocalBackend: no explicit mode means the model's default.
+        mock.format_mode = kwargs.get("format_mode") or default_format_mode("fake-model")
         return mock, "fake-model"
 
     monkeypatch.setattr(module, "build_backend", fake_build)
@@ -382,7 +393,7 @@ def test_cli_default_format_mode_is_schema_and_not_in_name(tmp_path, monkeypatch
     seen = _capture_build(monkeypatch, runner, MockBackend(_gold_reply(items[0])))
     monkeypatch.setattr(runner, "RESULTS_DIR", tmp_path)
     assert runner.main(["--limit", "1", "--fewshot", "0"]) == 0
-    assert seen["format_mode"] == "schema"
+    assert seen["format_mode"] is None  # not set: env, then the model's default
     json_file = next(tmp_path.glob("*.json"))
     assert "fmt" not in json_file.name
     payload = json.loads(json_file.read_text())
@@ -440,3 +451,44 @@ def test_diagnose_passes_and_prints_format_mode(clean_env, monkeypatch, capsys):
     assert diag.main(["--ids", items[0]["id"], "--fewshot", "0", "--format-mode", "none"]) == 0
     assert seen["format_mode"] == "none"
     assert "format_mode=none" in capsys.readouterr().out
+
+
+# Per-model default format mode: json for fire-parser-v1 only.
+
+
+@pytest.mark.parametrize(
+    "model,mode",
+    [("fire-parser-v1", "json"), ("fire-parser-v1:latest", "json"),
+     ("llama3.2:3b", "schema"), ("gemma3:4b", "schema"), ("fire-parser-v10", "schema")],
+)
+def test_build_local_backend_uses_the_models_default_mode(clean_env, model, mode):
+    clean_env.setenv("LOCAL_BASE_URL", "http://localhost:11434/v1")
+    backend, _ = build_backend("local", model)
+    assert backend.format_mode == mode
+
+
+def test_explicit_mode_and_env_override_the_models_default(clean_env):
+    clean_env.setenv("LOCAL_BASE_URL", "http://localhost:11434/v1")
+    assert build_backend("local", "fire-parser-v1", format_mode="schema")[0].format_mode == "schema"
+    clean_env.setenv("LOCAL_FORMAT_MODE", "none")
+    assert build_backend("local", "fire-parser-v1")[0].format_mode == "none"
+    assert build_backend("local", "fire-parser-v1", format_mode="json")[0].format_mode == "json"
+
+
+def test_cli_records_fire_parser_default_as_json(tmp_path, monkeypatch, clean_env):
+    clean_env.setenv("LOCAL_BASE_URL", "http://localhost:11434/v1")
+    items = runner.select_items(load_split("dev"), 1)
+    real_build = runner.build_backend
+
+    def build(*args, **kwargs):
+        backend, model = real_build("local", "fire-parser-v1", format_mode=kwargs["format_mode"])
+        mock = MockBackend(_gold_reply(items[0]))
+        mock.format_mode = backend.format_mode
+        return mock, model
+
+    monkeypatch.setattr(runner, "build_backend", build)
+    monkeypatch.setattr(runner, "RESULTS_DIR", tmp_path)
+    assert runner.main(["--limit", "1", "--fewshot", "0"]) == 0
+    json_file = next(tmp_path.glob("*.json"))
+    assert "-fmtjson-" in json_file.name
+    assert json.loads(json_file.read_text())["config"]["format_mode"] == "json"

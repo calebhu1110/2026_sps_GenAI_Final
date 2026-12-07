@@ -1,20 +1,25 @@
 """Deterministic rules applied to the parser's model output. No model calls.
 
 Every rule is a pure function that returns a corrected copy, or None when it has
-nothing to change. Rules only move output in the conservative direction: they
-drop constraints or turn "parsed" into "needs_clarification". They never add a
-constraint, change a constraint field, or turn a clarification or rejection
-into "parsed".
+nothing to change. Rules never add a constraint or turn a clarification or
+rejection into "parsed". All but one only move output in the conservative
+direction (drop constraints, or turn "parsed" into "needs_clarification").
+
+The exception is `default_preference_weight`, which rewrites one field: the
+`weight` of a shift_preference (a soft-goal strength, never a hard rule), set
+from fixed wording cues in the sentence instead of the model's guess.
 
 Two stages, around Pydantic validation in `core.parser`:
 - pre-validation (raw JSON dict): `dedupe_constraints`, `clear_non_parsed_constraints`.
   These repair replies that would otherwise fail validation for a harmless reason.
-- post-validation (validated output): `relative_date`, `date_not_in_text`.
+- post-validation (validated output): `relative_date`, `date_not_in_text`,
+  `default_preference_weight`.
   These run only on replies that are otherwise valid, so format errors still
   surface as invalid_model_output instead of being hidden.
 
-The relative-date word list comes from the train split's clarify_relative_date
-templates plus common words of the same kind. It was not tuned on dev or test.
+Word lists come from the train split (train_sft.jsonl wording) plus common words
+of the same kind, and from principles in the parser prompt (a date without a
+year is incomplete). They were not tuned on dev or test.
 """
 
 from __future__ import annotations
@@ -30,12 +35,14 @@ RuleName = Literal[
     "clear_non_parsed_constraints",
     "relative_date",
     "date_not_in_text",
+    "default_preference_weight",
 ]
 RULE_NAMES: tuple[RuleName, ...] = (
     "dedupe_constraints",
     "clear_non_parsed_constraints",
     "relative_date",
     "date_not_in_text",
+    "default_preference_weight",
 )
 DATE_FIELDS = ("start_date", "end_date", "date")
 
@@ -99,6 +106,65 @@ def has_relative_date(text: str) -> bool:
     return _RELATIVE_RE.search(text) is not None
 
 
+# --- Dates without a year -------------------------------------------------------
+# By the parser prompt's own definition, "January 4" or "4 Jan" with no year is
+# an incomplete date, i.e. relative_date. Longer month names come first so the
+# regex never stops at a prefix ("Jan" of "January").
+
+_MONTH = (
+    r"(?:January|February|March|April|May|June|July|August|September|October|"
+    r"November|December|Sept|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\.?"
+)
+_DAY = r"\d{1,2}(?:st|nd|rd|th)?"
+_NO_YEAR = r"(?!,?\s*\d{4})"
+_YEARLESS_RE = re.compile(
+    rf"\b(?:{_MONTH}\s+{_DAY}\b{_NO_YEAR}|{_DAY}\s+(?:of\s+)?{_MONTH}\b{_NO_YEAR})",
+    re.IGNORECASE,
+)
+
+
+def has_yearless_date(text: str) -> bool:
+    """True if the text names a month and day without a year."""
+    return _YEARLESS_RE.search(text) is not None
+
+
+# --- Preference strength cues ----------------------------------------------------
+# From train_sft wording: weight 3 <- "strongly prefers", "really strongly wants";
+# weight 1 <- "slightly prefer", "If possible"; everything else is 2, the most
+# common weight in train (48 of 84 preferences) and the prompt's stated default.
+# Hedges that train labels 2 or 3 ("if we can swing it", "if it can be arranged",
+# "if that works") are deliberately not weak cues.
+
+STRONG_WEIGHT_CUES: tuple[str, ...] = (
+    r"strongly",
+    r"must",
+    r"needs?\s+to",
+    r"really\s+needs?",
+)
+WEAK_WEIGHT_CUES: tuple[str, ...] = (
+    r"slightly",
+    r"if\s+possible",
+    r"a\s+little",
+    r"no\s+big\s+deal",
+)
+STRONG_WEIGHT, WEAK_WEIGHT, DEFAULT_WEIGHT = 3, 1, 2
+_STRONG_RE = re.compile(r"\b(?:" + "|".join(STRONG_WEIGHT_CUES) + r")\b", re.IGNORECASE)
+_WEAK_RE = re.compile(r"\b(?:" + "|".join(WEAK_WEIGHT_CUES) + r")\b", re.IGNORECASE)
+
+
+def weight_from_text(text: str) -> int | None:
+    """The weight the sentence's wording implies, or None when it has both
+    strong and weak cues (then the model's value is kept)."""
+    strong, weak = bool(_STRONG_RE.search(text)), bool(_WEAK_RE.search(text))
+    if strong and weak:
+        return None
+    if strong:
+        return STRONG_WEIGHT
+    if weak:
+        return WEAK_WEIGHT
+    return DEFAULT_WEIGHT
+
+
 # --- Pre-validation rules (raw JSON dict) ---------------------------------------
 
 
@@ -145,7 +211,9 @@ def relative_date(text: str, output: dict) -> dict | None:
 
 
 def date_not_in_text(text: str, output: dict) -> dict | None:
-    """Every date in a parsed reply must be written in the sentence."""
+    """Every date in a parsed reply must be written in the sentence. If the
+    sentence has a date without a year, the date is incomplete (relative_date);
+    otherwise the date is simply not given (missing_field)."""
     if output["outcome"] != "parsed":
         return None
     for constraint in output["constraints"]:
@@ -154,8 +222,27 @@ def date_not_in_text(text: str, output: dict) -> dict | None:
             if isinstance(value, str):
                 value = dt.date.fromisoformat(value)
             if value is not None and not date_in_text(value, text):
-                return _clarify("missing_field")
+                return _clarify("relative_date" if has_yearless_date(text) else "missing_field")
     return None
+
+
+def default_preference_weight(text: str, output: dict) -> dict | None:
+    """Set every shift_preference weight from the sentence's wording cues.
+    Only the weight field changes; mixed cues leave the model's value."""
+    if output["outcome"] != "parsed":
+        return None
+    weight = weight_from_text(text)
+    if weight is None:
+        return None
+    constraints = [
+        {**c, "weight": weight}
+        if c.get("type") == "shift_preference" and c.get("weight") != weight
+        else c
+        for c in output["constraints"]
+    ]
+    if constraints == output["constraints"]:
+        return None
+    return {**output, "constraints": constraints}
 
 
 Rule = Callable[[str, Any], "dict | None"]
@@ -166,6 +253,7 @@ PRE_RULES: tuple[tuple[RuleName, Rule], ...] = (
 POST_RULES: tuple[tuple[RuleName, Rule], ...] = (
     ("relative_date", relative_date),
     ("date_not_in_text", date_not_in_text),
+    ("default_preference_weight", default_preference_weight),
 )
 
 
