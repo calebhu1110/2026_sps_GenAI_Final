@@ -21,6 +21,7 @@ from typing import Any
 from dotenv import load_dotenv
 
 from core.llm import (
+    local_format_mode,
     local_max_tokens,
     DEFAULT_GEMINI_MODEL,
     DEFAULT_GROQ_MODEL,
@@ -72,6 +73,7 @@ def build_backend(
     *,
     allow_third_party: bool = False,
     data_dir: Path = DATA_DIR,
+    format_mode: str | None = None,
 ) -> tuple[LLMBackend, str]:
     """Create a backend and return it with the resolved model name.
 
@@ -79,6 +81,11 @@ def build_backend(
     """
     if name not in BACKENDS:
         raise BackendConfigError(f"unknown backend {name!r}; use one of {', '.join(BACKENDS)}")
+    if name != "local" and format_mode not in (None, "schema"):
+        raise BackendConfigError(
+            f"--format-mode {format_mode} only applies to the local backend; "
+            f"{name} always sends the schema"
+        )
     if name in THIRD_PARTY:
         if not allow_third_party:
             raise ThirdPartyNotAllowed(
@@ -90,7 +97,10 @@ def build_backend(
     if name == "local":
         resolved = model or _env("LOCAL_MODEL")
         backend = LocalBackend(
-            _env("LOCAL_BASE_URL"), resolved, max_tokens=local_max_tokens()
+            _env("LOCAL_BASE_URL"),
+            resolved,
+            max_tokens=local_max_tokens(),
+            format_mode=format_mode or local_format_mode(),
         )
         return backend, resolved
     if name == "gemini":

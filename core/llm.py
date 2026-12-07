@@ -25,6 +25,17 @@ DEFAULT_LOCAL_MAX_TOKENS = 512
 DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
 DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b"
 
+# How the local backend constrains the reply format:
+#   schema - strict json_schema (default). Some Ollama paths (imported GGUFs
+#            served by llama-server) decode keys in alphabetical order instead
+#            of schema order.
+#   json   - response_format json_object (Ollama's format "json"), no schema.
+#   none   - no format constraint at all.
+# The parser validates every reply the same way in all modes.
+FormatMode = Literal["schema", "json", "none"]
+FORMAT_MODES: tuple[FormatMode, ...] = ("schema", "json", "none")
+DEFAULT_FORMAT_MODE: FormatMode = "schema"
+
 
 class BackendConfigError(Exception):
     """The backend cannot be created, for example because a key is missing."""
@@ -134,7 +145,13 @@ class LocalBackend:
         model: str,
         client: httpx.Client | None = None,
         max_tokens: int = DEFAULT_LOCAL_MAX_TOKENS,
+        format_mode: FormatMode = DEFAULT_FORMAT_MODE,
     ) -> None:
+        if format_mode not in FORMAT_MODES:
+            raise BackendConfigError(
+                f"unknown format mode {format_mode!r}; use one of {', '.join(FORMAT_MODES)}"
+            )
+        self.format_mode = format_mode
         self._url = base_url.rstrip("/") + "/chat/completions"
         self._model = model
         self.max_tokens = max_tokens
@@ -142,20 +159,21 @@ class LocalBackend:
         self.last_total_tokens: int | None = None
 
     def complete_json(self, system: str, user: str, schema: dict[str, Any]) -> str:
-        request = {
+        request: dict[str, Any] = {
             "model": self._model,
             "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
             ],
-            "response_format": {
+        }
+        if self.format_mode == "schema":
+            request["response_format"] = {
                 "type": "json_schema",
                 "json_schema": {"name": "parse_output", "strict": True, "schema": schema},
-            },
-            "temperature": 0,
-            "max_tokens": self.max_tokens,
-            "stream": False,
-        }
+            }
+        elif self.format_mode == "json":
+            request["response_format"] = {"type": "json_object"}
+        request.update({"temperature": 0, "max_tokens": self.max_tokens, "stream": False})
         try:
             response = self._client.post(self._url, json=request)
         except Exception:
@@ -215,6 +233,14 @@ def local_max_tokens() -> int:
     return int(raw)
 
 
+def local_format_mode() -> FormatMode:
+    """The local backend's format mode, from LOCAL_FORMAT_MODE (default schema)."""
+    raw = os.environ.get("LOCAL_FORMAT_MODE", "").strip().lower() or DEFAULT_FORMAT_MODE
+    if raw not in FORMAT_MODES:
+        raise BackendConfigError(f"LOCAL_FORMAT_MODE must be one of {', '.join(FORMAT_MODES)}")
+    return raw  # type: ignore[return-value]
+
+
 def _local_backend() -> LocalBackend:
     base_url = _required_key("LOCAL_BASE_URL")
     parsed = urlparse(base_url)
@@ -223,7 +249,10 @@ def _local_backend() -> LocalBackend:
             "LOCAL_BASE_URL must be an http(s) URL such as http://localhost:11434/v1"
         )
     return LocalBackend(
-        base_url, _required_key("LOCAL_MODEL"), max_tokens=local_max_tokens()
+        base_url,
+        _required_key("LOCAL_MODEL"),
+        max_tokens=local_max_tokens(),
+        format_mode=local_format_mode(),
     )
 
 

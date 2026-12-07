@@ -30,7 +30,8 @@ from eval.run_parser_eval import default_out, evaluate, output_paths, run_items,
 @pytest.fixture
 def clean_env(monkeypatch):
     monkeypatch.setattr(eval.backends, "load_dotenv", lambda: None)
-    for name in ("LOCAL_BASE_URL", "LOCAL_MODEL", "LOCAL_MAX_TOKENS", "GEMINI_API_KEY",
+    for name in ("LOCAL_BASE_URL", "LOCAL_MODEL", "LOCAL_MAX_TOKENS", "LOCAL_FORMAT_MODE",
+                 "GEMINI_API_KEY",
                  "GROQ_API_KEY", "GEMINI_MODEL", "GROQ_MODEL"):
         monkeypatch.delenv(name, raising=False)
     return monkeypatch
@@ -360,3 +361,82 @@ def test_old_results_without_rules_still_render():
     del summary["rules_applied"], summary["items_with_rules"]
     table = summary_table(summary, _config())
     assert "rules=n/a" in table and "| Rules fired (by rule) | n/a |" in table
+
+
+# --format-mode schema|json|none
+
+
+def _capture_build(monkeypatch, module, mock):
+    seen = {}
+
+    def fake_build(*args, **kwargs):
+        seen.update(kwargs)
+        return mock, "fake-model"
+
+    monkeypatch.setattr(module, "build_backend", fake_build)
+    return seen
+
+
+def test_cli_default_format_mode_is_schema_and_not_in_name(tmp_path, monkeypatch):
+    items = runner.select_items(load_split("dev"), 1)
+    seen = _capture_build(monkeypatch, runner, MockBackend(_gold_reply(items[0])))
+    monkeypatch.setattr(runner, "RESULTS_DIR", tmp_path)
+    assert runner.main(["--limit", "1", "--fewshot", "0"]) == 0
+    assert seen["format_mode"] == "schema"
+    json_file = next(tmp_path.glob("*.json"))
+    assert "fmt" not in json_file.name
+    payload = json.loads(json_file.read_text())
+    assert payload["config"]["format_mode"] == "schema"
+
+
+@pytest.mark.parametrize("mode", ["json", "none"])
+def test_cli_format_mode_is_passed_recorded_and_named(tmp_path, monkeypatch, mode):
+    items = runner.select_items(load_split("dev"), 1)
+    seen = _capture_build(monkeypatch, runner, MockBackend(_gold_reply(items[0])))
+    monkeypatch.setattr(runner, "RESULTS_DIR", tmp_path)
+    assert runner.main(["--limit", "1", "--fewshot", "0", "--format-mode", mode]) == 0
+    assert seen["format_mode"] == mode
+    json_file = next(tmp_path.glob("*.json"))
+    assert f"-fmt{mode}-" in json_file.name
+    assert json.loads(json_file.read_text())["config"]["format_mode"] == mode
+    assert f"format={mode}" in next(tmp_path.glob("*.md")).read_text()
+
+
+def test_default_out_adds_format_only_when_not_schema():
+    base = {"backend": "local", "model": "fire-parser-v1", "split": "dev", "fewshot": 0}
+    assert default_out(base, now=NOW).name == "local-fire-parser-v1-dev-k0-ruleson-20261202-190600"
+    assert default_out({**base, "format_mode": "schema"}, now=NOW).name == (
+        "local-fire-parser-v1-dev-k0-ruleson-20261202-190600"
+    )
+    assert default_out({**base, "format_mode": "json"}, now=NOW).name == (
+        "local-fire-parser-v1-dev-k0-ruleson-fmtjson-20261202-190600"
+    )
+
+
+@pytest.mark.parametrize("backend", ["gemini", "groq"])
+def test_non_schema_format_mode_is_refused_for_third_party(clean_env, backend):
+    with pytest.raises(BackendConfigError, match="only applies to the local backend"):
+        build_backend(backend, "m", allow_third_party=True, format_mode="json")
+
+
+@pytest.mark.parametrize("mode", ["schema", "json", "none"])
+def test_build_local_backend_uses_format_mode(clean_env, mode):
+    clean_env.setenv("LOCAL_BASE_URL", "http://localhost:11434/v1")
+    backend, _ = build_backend("local", "m", format_mode=mode)
+    assert backend.format_mode == mode
+
+
+def test_build_local_backend_format_mode_defaults_to_schema(clean_env):
+    clean_env.setenv("LOCAL_BASE_URL", "http://localhost:11434/v1")
+    backend, _ = build_backend("local", "m")
+    assert backend.format_mode == "schema"
+
+
+def test_diagnose_passes_and_prints_format_mode(clean_env, monkeypatch, capsys):
+    import eval.diagnose_raw as diag
+
+    items = load_split("dev")
+    seen = _capture_build(monkeypatch, diag, MockBackend(_gold_reply(items[0])))
+    assert diag.main(["--ids", items[0]["id"], "--fewshot", "0", "--format-mode", "none"]) == 0
+    assert seen["format_mode"] == "none"
+    assert "format_mode=none" in capsys.readouterr().out

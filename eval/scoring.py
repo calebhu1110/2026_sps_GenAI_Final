@@ -348,7 +348,8 @@ def summary_table(summary: dict[str, Any], config: dict[str, Any]) -> str:
     )
     lines = [
         f"# Parser eval: {config['backend']} / {config['model']} / {config['split']}"
-        f" / k={config['fewshot']} / rules={config.get('rules', 'n/a')}",
+        f" / k={config['fewshot']} / rules={config.get('rules', 'n/a')}"
+        f" / format={config.get('format_mode', 'n/a')}",
         "",
         "| Metric | Value |",
         "|---|---|",
