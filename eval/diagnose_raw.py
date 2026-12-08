@@ -11,6 +11,7 @@ the raw reply, whether it is JSON, and the validation errors, and writes nothing
 
     python -m eval.diagnose_raw --backend local --model gemma3:4b --limit 3
     python -m eval.diagnose_raw --backend local --ids "pin_assignment.formal.2#00"
+    python -m eval.diagnose_raw --backend local --format-mode json --limit 3
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ import sys
 
 from pydantic import ValidationError
 
-from core.llm import BackendConfigError, BackendError
+from core.llm import FORMAT_MODES, BackendConfigError, BackendError
 from core.parser import SYSTEM_PROMPT, _ModelOutput, provider_schema
 from eval.backends import (
     BACKENDS,
@@ -78,6 +79,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--fewshot", type=int, default=DEFAULT_FEWSHOT_K, metavar="K")
     parser.add_argument("--fewshot-seed", type=int, default=0)
     parser.add_argument("--allow-third-party", action="store_true")
+    parser.add_argument("--format-mode", choices=FORMAT_MODES,
+                        help="local backend only: schema, json or none (default: the "
+                             "model's default, json for fire-parser-v1)")
     args = parser.parse_args(argv)
 
     items = load_split(args.split)
@@ -93,12 +97,14 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         backend, model = build_backend(
-            args.backend, args.model, allow_third_party=args.allow_third_party
+            args.backend, args.model, allow_third_party=args.allow_third_party,
+            format_mode=args.format_mode,
         )
     except (ThirdPartyNotAllowed, DatasetNotSynthetic, BackendConfigError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
-    print(f"# backend={args.backend} model={model} fewshot={args.fewshot} (synthetic data only)\n")
+    print(f"# backend={args.backend} model={model} fewshot={args.fewshot} "
+          f"format_mode={getattr(backend, 'format_mode', 'schema')} (synthetic data only)\n")
     examples = select_fewshot(args.fewshot, seed=args.fewshot_seed)
     print(f"# fewshot_seed={args.fewshot_seed} max_output_tokens="
           f"{getattr(backend, 'max_tokens', None)} examples={[e['id'] for e in examples]}\n")

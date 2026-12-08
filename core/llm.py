@@ -25,6 +25,29 @@ DEFAULT_LOCAL_MAX_TOKENS = 512
 DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
 DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b"
 
+# How the local backend constrains the reply format:
+#   schema - strict json_schema (default). Some Ollama paths (imported GGUFs
+#            served by llama-server) decode keys in alphabetical order instead
+#            of schema order.
+#   json   - response_format json_object (Ollama's format "json"), no schema.
+#   none   - no format constraint at all.
+# The parser validates every reply the same way in all modes.
+FormatMode = Literal["schema", "json", "none"]
+FORMAT_MODES: tuple[FormatMode, ...] = ("schema", "json", "none")
+DEFAULT_FORMAT_MODE: FormatMode = "schema"
+# Per-model defaults, used only when no mode is given explicitly (argument or
+# LOCAL_FORMAT_MODE). fire-parser-v1 is served by Ollama's llama-server path,
+# which decodes schema keys alphabetically, unlike its training labels; its
+# fine-tuning already teaches the reply shape, so it gets plain JSON mode.
+MODEL_FORMAT_MODES: dict[str, FormatMode] = {"fire-parser-v1": "json"}
+
+
+def default_format_mode(model: str) -> FormatMode:
+    """The format mode for a model when none is set: its entry in
+    MODEL_FORMAT_MODES (":latest" ignored), otherwise schema."""
+    name = model.removesuffix(":latest")
+    return MODEL_FORMAT_MODES.get(name, DEFAULT_FORMAT_MODE)
+
 
 class BackendConfigError(Exception):
     """The backend cannot be created, for example because a key is missing."""
@@ -134,7 +157,15 @@ class LocalBackend:
         model: str,
         client: httpx.Client | None = None,
         max_tokens: int = DEFAULT_LOCAL_MAX_TOKENS,
+        format_mode: FormatMode | None = None,
     ) -> None:
+        if format_mode is None:
+            format_mode = default_format_mode(model)
+        if format_mode not in FORMAT_MODES:
+            raise BackendConfigError(
+                f"unknown format mode {format_mode!r}; use one of {', '.join(FORMAT_MODES)}"
+            )
+        self.format_mode = format_mode
         self._url = base_url.rstrip("/") + "/chat/completions"
         self._model = model
         self.max_tokens = max_tokens
@@ -142,20 +173,21 @@ class LocalBackend:
         self.last_total_tokens: int | None = None
 
     def complete_json(self, system: str, user: str, schema: dict[str, Any]) -> str:
-        request = {
+        request: dict[str, Any] = {
             "model": self._model,
             "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
             ],
-            "response_format": {
+        }
+        if self.format_mode == "schema":
+            request["response_format"] = {
                 "type": "json_schema",
                 "json_schema": {"name": "parse_output", "strict": True, "schema": schema},
-            },
-            "temperature": 0,
-            "max_tokens": self.max_tokens,
-            "stream": False,
-        }
+            }
+        elif self.format_mode == "json":
+            request["response_format"] = {"type": "json_object"}
+        request.update({"temperature": 0, "max_tokens": self.max_tokens, "stream": False})
         try:
             response = self._client.post(self._url, json=request)
         except Exception:
@@ -215,6 +247,16 @@ def local_max_tokens() -> int:
     return int(raw)
 
 
+def local_format_mode() -> FormatMode | None:
+    """LOCAL_FORMAT_MODE if set; None means "use the model's default"."""
+    raw = os.environ.get("LOCAL_FORMAT_MODE", "").strip().lower()
+    if not raw:
+        return None
+    if raw not in FORMAT_MODES:
+        raise BackendConfigError(f"LOCAL_FORMAT_MODE must be one of {', '.join(FORMAT_MODES)}")
+    return raw  # type: ignore[return-value]
+
+
 def _local_backend() -> LocalBackend:
     base_url = _required_key("LOCAL_BASE_URL")
     parsed = urlparse(base_url)
@@ -223,7 +265,10 @@ def _local_backend() -> LocalBackend:
             "LOCAL_BASE_URL must be an http(s) URL such as http://localhost:11434/v1"
         )
     return LocalBackend(
-        base_url, _required_key("LOCAL_MODEL"), max_tokens=local_max_tokens()
+        base_url,
+        _required_key("LOCAL_MODEL"),
+        max_tokens=local_max_tokens(),
+        format_mode=local_format_mode(),
     )
 
 

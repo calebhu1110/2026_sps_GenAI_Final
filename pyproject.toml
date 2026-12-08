@@ -13,6 +13,10 @@ dependencies = [
 ]
 
 [dependency-groups]
+demo = [
+    "fastapi>=0.165.2",
+    "uvicorn>=0.55.0",
+]
 dev = ["pytest>=8"]
 
 [build-system]

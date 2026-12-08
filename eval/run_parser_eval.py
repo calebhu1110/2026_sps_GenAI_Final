@@ -2,6 +2,7 @@
 
     python -m eval.run_parser_eval --backend local --model gemma3:4b --split dev
     python -m eval.run_parser_eval ... --rules off    # model only, no core.rules
+    python -m eval.run_parser_eval ... --format-mode json   # local: no schema grammar
 
 Writes <out>.json (config, per-item records, summary) and <out>.md (summary
 tables), and prints the table. Records hold only the validated ParseResult
@@ -22,7 +23,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from core.llm import BackendConfigError, LLMBackend
+from core.llm import FORMAT_MODES, BackendConfigError, LLMBackend
 from core.parser import parse_request
 from eval.backends import (
     BACKENDS,
@@ -95,13 +96,20 @@ def safe_model_name(model: str) -> str:
     return re.sub(r"[^A-Za-z0-9_-]+", "-", model).strip("-") or "model"
 
 
+def _fmt_part(config: dict[str, Any]) -> str:
+    """Only non-default format modes appear in the name, so schema runs keep
+    the file names they always had."""
+    mode = config.get("format_mode", "schema")
+    return "" if mode == "schema" else f"-fmt{mode}"
+
+
 def default_out(config: dict[str, Any], now: dt.datetime | None = None) -> Path:
     """<backend>-<model>-<split>-k<N>-rules<on|off>-<timestamp>, for every backend
     and model."""
     stamp = (now or dt.datetime.now()).strftime("%Y%m%d-%H%M%S")
     return RESULTS_DIR / (
         f"{config['backend']}-{safe_model_name(config['model'])}-{config['split']}"
-        f"-k{config['fewshot']}-rules{config.get('rules', 'on')}-{stamp}"
+        f"-k{config['fewshot']}-rules{config.get('rules', 'on')}{_fmt_part(config)}-{stamp}"
     )
 
 
@@ -148,6 +156,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--fewshot-seed", type=int, default=0,
                         help="seed for picking and ordering few-shot examples")
     parser.add_argument("--limit", type=int, help="evaluate a fixed sample of N items")
+    parser.add_argument("--format-mode", choices=FORMAT_MODES,
+                        help="local backend only: schema (strict json_schema), json (format "
+                             "json, no schema) or none (no constraint). Default: "
+                             "LOCAL_FORMAT_MODE, else the model's default (json for "
+                             "fire-parser-v1, schema otherwise)")
     parser.add_argument("--rules", choices=("on", "off"), default="on",
                         help="deterministic rules after the model (core.rules; default on)")
     parser.add_argument("--out", type=Path, help="output path without extension")
@@ -160,7 +173,8 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         backend, model = build_backend(
-            args.backend, args.model, allow_third_party=args.allow_third_party
+            args.backend, args.model, allow_third_party=args.allow_third_party,
+            format_mode=args.format_mode,
         )
     except (ThirdPartyNotAllowed, DatasetNotSynthetic, BackendConfigError) as error:
         print(f"error: {error}", file=sys.stderr)
@@ -170,6 +184,9 @@ def main(argv: list[str] | None = None) -> int:
     if interval is None:
         interval = DEFAULT_THIRD_PARTY_INTERVAL_S if args.backend in THIRD_PARTY else 0.0
     max_output_tokens = getattr(backend, "max_tokens", None)
+    # The mode actually used (explicit, env or model default); third-party
+    # backends always send the schema.
+    format_mode = getattr(backend, "format_mode", "schema")
     if interval > 0:
         backend = RateLimitedBackend(backend, interval)
 
@@ -181,6 +198,7 @@ def main(argv: list[str] | None = None) -> int:
         "fewshot_seed": args.fewshot_seed,
         "limit": args.limit,
         "rules": args.rules,
+        "format_mode": format_mode,
         # Output token cap actually sent; None means the backend sets no cap.
         "max_output_tokens": max_output_tokens,
         "min_interval_s": interval,

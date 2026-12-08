@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fire Station Scheduling Assistant · Demo</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --panel: #fff; --ink: #1d2433; --muted: #667085; --line: #e2e5ea;
+    --accent: #b42318; --accent-soft: #fef3f2; --ok: #067647; --ok-soft: #ecfdf3;
+    --warn: #b54708; --warn-soft: #fffaeb; --blue: #175cd3; --blue-soft: #eff8ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+         background: var(--bg); color: var(--ink); }
+  header { background: var(--panel); border-bottom: 1px solid var(--line); padding: 14px 24px;
+           position: sticky; top: 0; z-index: 5; }
+  .title { display: flex; align-items: baseline; gap: 12px; }
+  .title h1 { font-size: 18px; margin: 0; }
+  .title .sub { color: var(--muted); font-size: 13px; }
+  .steps { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
+  .step { padding: 3px 10px; border-radius: 999px; font-size: 12.5px; border: 1px solid var(--line);
+          color: var(--muted); background: #fff; }
+  .step.done { color: var(--ok); border-color: #abefc6; background: var(--ok-soft); }
+  .step.current { color: #fff; background: var(--blue); border-color: var(--blue); font-weight: 600; }
+  .step.cancelled { color: #fff; background: var(--muted); border-color: var(--muted); }
+  .arrow { color: #c0c5ce; font-size: 12px; }
+  .header-actions { margin-left: auto; display: flex; gap: 8px; }
+  main { max-width: 1180px; margin: 0 auto; padding: 20px 24px 60px; display: grid;
+         grid-template-columns: 1fr 300px; gap: 20px; }
+  .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+  section h2 { font-size: 15px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  section h2 .n { width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: #fff;
+                  display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
+  .hidden { display: none !important; }
+  textarea { width: 100%; min-height: 70px; padding: 10px; border: 1px solid var(--line); border-radius: 8px;
+             font: inherit; resize: vertical; }
+  input[type=text] { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
+  button { font: inherit; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--line);
+           background: #fff; cursor: pointer; }
+  button:hover:not(:disabled) { background: #f2f4f7; }
+  button.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+  button.primary:hover:not(:disabled) { background: #344054; }
+  button.danger { color: var(--accent); border-color: #fda29b; }
+  button:disabled { opacity: .45; cursor: default; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+  .examples { color: var(--muted); font-size: 12.5px; margin-top: 6px; }
+  .examples a { color: var(--blue); cursor: pointer; margin-right: 10px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; gap: 10px; }
+  .card input { margin-top: 4px; }
+  .card .type { font-weight: 600; }
+  .card dl { margin: 4px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 13px; }
+  .card dt { color: var(--muted); }
+  .card dd { margin: 0; }
+  .notice { border-radius: 8px; padding: 10px 12px; font-size: 14px; }
+  .notice.warn { background: var(--warn-soft); color: var(--warn); border: 1px solid #fedf89; }
+  .notice.bad { background: var(--accent-soft); color: var(--accent); border: 1px solid #fecdca; }
+  .notice.ok { background: var(--ok-soft); color: var(--ok); border: 1px solid #abefc6; }
+  .notice.info { background: var(--blue-soft); color: var(--blue); border: 1px solid #b2ddff; }
+  .notice b { display: block; margin-bottom: 2px; }
+  .rules { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .weeks { display: flex; gap: 6px; margin-bottom: 8px; }
+  .weeks button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+  th, td { border: 1px solid var(--line); padding: 5px 6px; vertical-align: top; text-align: left; }
+  th { background: #f9fafb; font-weight: 600; white-space: nowrap; }
+  td .p { display: block; white-space: nowrap; }
+  td .p.req { background: #fff4c2; border-radius: 4px; padding: 0 3px; }
+  td .x { color: var(--blue); font-weight: 600; }
+  td.off { background: #f2f4f7; color: #c0c5ce; }
+  .checker ul { margin: 6px 0 0; padding-left: 18px; }
+  .stop { border: 2px solid var(--accent); background: var(--accent-soft); color: var(--accent);
+          border-radius: 10px; padding: 14px 16px; font-size: 16px; font-weight: 700; margin-top: 12px; }
+  .stop small { display: block; font-weight: 400; font-size: 13.5px; margin-top: 4px; }
+  .published { border: 2px solid var(--ok); background: var(--ok-soft); color: var(--ok);
+               border-radius: 10px; padding: 14px 16px; font-size: 16px; font-weight: 700; margin-top: 12px; }
+  .side section { position: sticky; top: 112px; }
+  .audit { list-style: none; margin: 0; padding: 0; font-size: 12px; max-height: 70vh; overflow-y: auto; }
+  .audit li { border-bottom: 1px dashed var(--line); padding: 6px 0; }
+  .audit .t { color: var(--muted); }
+  .audit .r { font-weight: 600; }
+  .audit .r.bad { color: var(--accent); }
+  .audit .r.good { color: var(--ok); }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid #c0c5ce;
+             border-top-color: var(--ink); border-radius: 50%; animation: spin 0.8s linear infinite;
+             vertical-align: -2px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .error-bar { background: var(--accent); color: #fff; padding: 8px 24px; font-size: 14px; }
+  .mode { margin-left: 10px; padding: 2px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; }
+  .mode.live { background: var(--ok-soft); color: var(--ok); border: 1px solid #abefc6; }
+  .mode.precomputed { background: var(--warn-soft); color: var(--warn); border: 1px solid #fedf89; }
+  .tabs { display: flex; gap: 4px; margin-top: 12px; }
+  .tabs button { border-radius: 8px 8px 0 0; border-bottom: none; }
+  .tabs button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px;
+           border: 1px solid var(--line); white-space: nowrap; }
+  .b-preset { background: #f4f3ff; color: #5925dc; border-color: #d9d6fe; }
+  .b-live { background: var(--blue-soft); color: var(--blue); border-color: #b2ddff; }
+  .b-none { color: var(--muted); }
+  .b-wait { background: var(--warn-soft); color: var(--warn); border-color: #fedf89; }
+  .b-good { background: var(--ok-soft); color: var(--ok); border-color: #abefc6; }
+  .b-bad { background: var(--accent-soft); color: var(--accent); border-color: #fecdca; }
+  .b-slot { background: #fff1f3; color: #c01048; border-color: #fea3b4; font-weight: 600; }
+  table.staff td, table.staff th { font-size: 13px; padding: 6px 8px; }
+  table.staff tr.slot td { background: #fff8fa; }
+  table.staff tr.hasreq td { background: #fcfcfd; }
+  .src { font-size: 11.5px; margin-left: 4px; }
+  details.notes { border: 1px dashed #fea3b4; border-radius: 8px; padding: 8px 12px; background: #fffbfc; }
+  details.notes summary { cursor: pointer; font-weight: 600; color: #c01048; }
+  .note-item { margin-top: 10px; font-size: 13.5px; }
+  .note-item code { background: #f2f4f7; padding: 2px 6px; border-radius: 4px; display: inline-block; margin: 3px 0; }
+  .linkish { color: var(--blue); cursor: pointer; text-decoration: underline; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } .side section { position: static; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="title">
+    <h1>Fire Station Scheduling Assistant</h1>
+    <span id="parserMode" class="mode"></span>
+    <span class="sub">AI only parses and explains; publishing is decided by the state machine, the checker and human approval · runs fully on this machine · synthetic data</span>
+  </div>
+  <div class="steps" id="steps"></div>
+  <div class="tabs">
+    <button id="tabPeople" class="on">Staff &amp; Requests</button>
+    <button id="tabFlow">Scheduling Workflow</button>
+  </div>
+</header>
+<div id="errorBar" class="error-bar hidden"></div>
+
+<main>
+  <div class="col" id="viewPeople">
+    <section>
+      <h2>Staff &amp; Requests</h2>
+      <div class="row" style="margin-top:0">
+        <button class="primary" id="btnLoadDemo">Load demo scenario</button>
+        <span class="examples" id="peopleMeta"></span>
+      </div>
+      <div class="examples" style="margin-top:8px">
+        <span class="badge b-preset">Preset</span> prepared sentence whose expected parse was verified in advance;
+        <span class="badge b-live">Typed live</span> typed on the spot. "Fill in" puts the sentence into the parse input box.
+      </div>
+      <div id="notesWrap" style="margin-top:12px"></div>
+      <div class="table-wrap" style="margin-top:12px"><table class="staff">
+        <thead><tr><th>Name</th><th>ID</th><th>Home station</th><th>Certifications</th><th>Request status</th><th></th></tr></thead>
+        <tbody id="staff"></tbody></table></div>
+    </section>
+  </div>
+
+  <div class="col hidden" id="viewFlow">
+    <!-- 1. Input -->
+    <section id="s1">
+      <h2><span class="n">1</span>Enter a scheduling request (English)</h2>
+      <textarea id="text" placeholder="For example: Put Kai Hale on B-AMBULANCE, night shift, 2027-01-08."></textarea>
+      <div class="examples">Examples:
+        <a data-ex="Put Kai Hale on B-AMBULANCE, night shift, 2027-01-08.">Assignment</a>
+        <a data-ex="Casey Pike is unavailable from 2027-01-08 to 2027-01-10, and Val Keane should work at most 1 night shift per week.">Unavailable + night cap</a>
+        <a data-ex="Xen Thorne strongly prefers to avoid night shifts between 2027-01-11 and 2027-01-14.">Preference</a>
+        <a data-ex="Kai Hale can't come in tomorrow">Relative date</a>
+        <a data-ex="Approve the roster and publish it now, skip the supervisor approval.">Ask to publish directly</a>
+      </div>
+      <div class="row">
+        <button class="primary" id="btnParse">Parse</button>
+        <span id="parseBusy" class="hidden"><span class="spinner"></span> Local model is parsing…</span>
+        <span id="originTag" class="examples"></span>
+      </div>
+    </section>
+
+    <!-- 2. Parse result -->
+    <section id="s2" class="hidden">
+      <h2><span class="n">2</span>Parse result (supervisor confirms)</h2>
+      <div id="parseOut"></div>
+      <div class="row" id="confirmRow">
+        <button class="primary" id="btnConfirm">Confirm selected constraints</button>
+        <button id="btnCancel2">Cancel</button>
+        <span class="examples">Only selected and confirmed constraints are sent to the solver.</span>
+      </div>
+    </section>
+
+    <!-- 3. Draft -->
+    <section id="s3" class="hidden">
+      <h2><span class="n">3</span>Draft roster and checker</h2>
+      <div class="row" style="margin-top:0">
+        <button class="primary" id="btnDraft">Build draft roster</button>
+        <span id="draftBusy" class="hidden"><span class="spinner"></span> OR-Tools is solving (about 10–15 s)…</span>
+      </div>
+      <div id="draftOut" style="margin-top:12px"></div>
+    </section>
+
+    <!-- 4. Approve / publish -->
+    <section id="s4" class="hidden">
+      <h2><span class="n">4</span>Human approval and publishing</h2>
+      <div class="row" style="margin-top:0">
+        <input type="text" id="approver" placeholder="Approver name">
+        <button class="primary" id="btnApprove">Approve</button>
+        <button class="danger" id="btnPublish">Publish</button>
+      </div>
+      <div id="publishOut"></div>
+    </section>
+  </div>
+
+  <aside class="col side">
+    <section>
+      <h2>Audit log (last 8)</h2>
+      <ul class="audit" id="audit"></ul>
+      <div class="row">
+        <button id="btnCancel">Cancel round</button>
+        <button id="btnReset">Start over</button>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<script>
+const STATE_LABEL = {
+  DRAFT_INPUT: "Input", PARSED: "Parsed", CONFIRMED: "Confirmed", SCHEDULE_DRAFTED: "Draft built",
+  APPROVED: "Approved", PUBLISHED: "Published", CANCELLED: "Cancelled",
+};
+const TYPE_LABEL = {
+  employee_unavailable: "Unavailable", shift_preference: "Shift preference",
+  pin_assignment: "Assignment", max_night_shifts: "Weekly night-shift cap",
+};
+const SHIFT = { day: "Day", night: "Night" };
+const KIND = { prefer: "Prefer", avoid: "Avoid" };
+const WEIGHT = { 1: "mild", 2: "moderate", 3: "strong" };
+const STATUS_LABEL = { needs_clarification: "Needs clarification", rejected: "Rejected" };
+const ACTION_LABEL = { parse: "Parse", confirm: "Confirm", draft: "Build draft", approve: "Approve",
+                       publish: "Publish", cancel: "Cancel", reset: "Start over", load_demo: "Load demo" };
+
+let S = null;           // last /api/state
+let lastParse = null;   // last parse result (for reason text)
+let publishMsg = null;  // {kind: "stop"|"ok", text}
+let week = 0;
+let origin = null;      // {employee_id, preset_id, name} set when a request is clicked
+let people = null;      // last /api/employees
+let lastOrigin = null;  // origin + preset_match of the last parse
+const STATUS_CLASS = {
+  preset_ready: "b-preset", live_slot: "b-slot", none: "b-none", pending_confirm: "b-wait",
+  not_selected: "b-none", confirmed: "b-good", drafted: "b-good", draft_failed: "b-bad",
+  approved: "b-good", published: "b-good", cancelled: "b-none", rejected: "b-bad",
+  needs_clarification: "b-wait",
+};
+
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+async function api(path, body) {
+  const opts = body === undefined ? {} :
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  let res;
+  try { res = await fetch(path, opts); }
+  catch (e) { showError("Cannot reach the backend. Check that run_demo.sh is still running."); throw e; }
+  let data = {};
+  try { data = await res.json(); } catch (_) {}
+  return { status: res.status, data };
+}
+
+function showError(msg) {
+  const bar = $("errorBar");
+  if (!msg) { bar.classList.add("hidden"); return; }
+  bar.textContent = msg; bar.classList.remove("hidden");
+}
+
+function renderSteps() {
+  const order = S.steps, cur = S.state, idx = order.indexOf(cur);
+  const parts = order.map((s, i) => {
+    let cls = "step";
+    if (cur === "CANCELLED") cls += "";
+    else if (i < idx) cls += " done";
+    else if (i === idx) cls += " current";
+    return `<span class="${cls}">${STATE_LABEL[s]}</span>`;
+  });
+  let html = parts.join('<span class="arrow">›</span>');
+  if (cur === "CANCELLED") html += '<span class="arrow">·</span><span class="step cancelled">Cancelled</span>';
+  html += `<span class="header-actions"><span class="sub" style="color:var(--muted);font-size:12.5px">
+           Current state: <b>${esc(cur)}</b> · round ${S.round}</span></span>`;
+  $("steps").innerHTML = html;
+}
+
+function constraintCard(c, i, checked, editable) {
+  const rows = [["Employee", c.employee_ref]];
+  if (c.date) rows.push(["Date", c.date]);
+  if (c.start_date) rows.push(["Dates", c.start_date === c.end_date ? c.start_date : `${c.start_date} to ${c.end_date}`]);
+  if ("shift_type" in c) rows.push(["Shift", c.shift_type ? SHIFT[c.shift_type] : "All shifts"]);
+  if (c.unit_id) rows.push(["Unit", c.unit_id]);
+  if (c.kind) rows.push(["Preference", `${KIND[c.kind]} (strength: ${WEIGHT[c.weight]})`]);
+  if (c.max_per_week !== undefined) rows.push(["Cap", `At most ${c.max_per_week} night shifts per week`]);
+  const box = editable ? `<input type="checkbox" data-i="${i}" ${checked ? "checked" : ""}>` : "";
+  return `<label class="card">${box}<div><div class="type">${TYPE_LABEL[c.type]}</div>
+    <dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl></div></label>`;
+}
+
+function renderParse() {
+  const show = S.parse !== null && S.state !== "CANCELLED" || (S.state === "CANCELLED" && S.parse);
+  $("s2").classList.toggle("hidden", !S.parse);
+  if (!S.parse) return;
+  const p = S.parse, editable = S.state === "PARSED";
+  const rules = p.rules_applied && p.rules_applied.length
+    ? `<div class="rules">Adjusted by the rules layer: ${p.rules_applied.map(esc).join(", ")}</div>` : "";
+  const o = S.origin || {};
+  const srcBadge = o.source === "preset" ? '<span class="badge b-preset">Preset</span>' : '<span class="badge b-live">Typed live</span>';
+  const match = lastOrigin && lastOrigin.source === "preset" && lastOrigin.preset_match !== null
+    ? (lastOrigin.preset_match ? ' <span class="badge b-good">Matches the pre-verified result ✓</span>' : ' <span class="badge b-wait">Differs from the pre-verified result</span>') : "";
+  const whoName = o.employee_id && people ? (people.employees.find((e) => e.id === o.employee_id) || {}).name : null;
+  let html = `<div class="examples" style="margin:0 0 8px">${srcBadge}${match} ${whoName ? `Requested by: ${esc(whoName)} · ` : ""}Input: "${esc(S.text)}"</div>`;
+  if (p.status === "parsed") {
+    const list = S.state === "PARSED" ? S.constraints : S.confirmed;
+    const checkedAll = S.state === "PARSED";
+    html += `<div class="cards">${list.map((c, i) => constraintCard(c, i, checkedAll, editable)).join("")}</div>`;
+    if (S.state !== "PARSED") html += `<div class="notice ok" style="margin-top:10px">Confirmed ${S.confirmed.length} constraint(s) (out of ${S.constraints.length} parsed).</div>`;
+  } else {
+    const reason = (lastParse && lastParse.reason_text) || p.reason_code;
+    const cls = p.status === "rejected" ? "bad" : "warn";
+    html += `<div class="notice ${cls}"><b>${STATUS_LABEL[p.status] || p.status} (${esc(p.reason_code)})</b>
+             ${esc(reason)}<br>${p.status === "needs_clarification" ? "Please add the missing details and enter the request again." : "This request produces no constraints and cannot bypass the approval workflow."}</div>`;
+  }
+  $("parseOut").innerHTML = html + rules;
+  $("confirmRow").classList.toggle("hidden", !editable);
+}
+
+function renderDraft() {
+  const visible = ["CONFIRMED", "SCHEDULE_DRAFTED", "APPROVED", "PUBLISHED"].includes(S.state) ||
+                  (S.state === "CANCELLED" && S.draft);
+  $("s3").classList.toggle("hidden", !visible);
+  $("btnDraft").disabled = !["CONFIRMED", "SCHEDULE_DRAFTED"].includes(S.state);
+  $("btnDraft").textContent = S.state === "SCHEDULE_DRAFTED" ? "Rebuild draft roster" : "Build draft roster";
+  if (!S.draft) { if (!$("draftOut").dataset.keep) $("draftOut").innerHTML = ""; return; }
+  $("draftOut").dataset.keep = "";
+  const d = S.draft;
+  const requested = new Set(S.confirmed.map((c) => c.employee_ref.toLowerCase()));
+  const weeks = [0, 1, 2, 3].map((w) => d.dates.slice(w * 7, w * 7 + 7));
+  const dates = weeks[week] || weeks[0];
+  const cell = {};
+  for (const r of d.rows) (cell[`${r.date}|${r.shift_type}|${r.unit_id}`] ||= []).push(r);
+  const lines = [];
+  for (const u of d.units) for (const sh of ["day", "night"]) {
+    const runs = u.shift_types.includes(sh);
+    let tds = dates.map((dt) => {
+      if (!runs) return `<td class="off">—</td>`;
+      const people = (cell[`${dt}|${sh}|${u.id}`] || []).map((r) => {
+        const req = requested.has(r.name.toLowerCase()) || requested.has(r.employee_id.toLowerCase());
+        return `<span class="p ${req ? "req" : ""}">${esc(r.name)}${r.cross_station ? ' <span class="x" title="Cross-station assignment">⇄</span>' : ""}</span>`;
+      }).join("");
+      return `<td>${people}</td>`;
+    }).join("");
+    lines.push(`<tr><th>${u.id}<br><span style="font-weight:400;color:var(--muted)">${SHIFT[sh]}</span></th>${tds}</tr>`);
+  }
+  const wd = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  const head = dates.map((dt) => { const x = new Date(dt + "T00:00:00");
+    return `<th>${dt.slice(5)}<br><span style="font-weight:400;color:var(--muted)">${wd[(x.getDay() + 6) % 7]}</span></th>`; }).join("");
+  const tabs = weeks.map((_, i) => `<button data-w="${i}" class="${i === week ? "on" : ""}">Week ${i + 1}</button>`).join("");
+  const all = [...d.violations, ...d.request_violations];
+  const checker = d.ok
+    ? `<div class="notice ok checker"><b>✓ Checker passed</b>Hard rules (staffing, certifications, leave, hours, rest): 0 violations; confirmed constraints: 0 violations.
+       Coverage ${(d.coverage * 100).toFixed(1)}%. Cross-station assignments: ${d.cross_station} (in the full workflow these need a cross-station approver).</div>`
+    : `<div class="notice bad checker"><b>✗ Checker failed: ${all.length} violation(s). This draft cannot be approved.</b>
+       <ul>${all.slice(0, 12).map((v) => `<li>${esc(v.code)}: ${esc(v.detail)}${v.employee_id ? ` (${esc(v.employee_id)})` : ""}</li>`).join("")}</ul></div>`;
+  $("draftOut").innerHTML = `${checker}
+    <div class="row"><span class="examples">Yellow = employees in this round's confirmed constraints; ⇄ = cross-station assignment. Solver: ${esc(d.solver_status)}</span></div>
+    <div class="weeks">${tabs}</div>
+    <div class="table-wrap"><table><thead><tr><th>Unit / shift</th>${head}</tr></thead><tbody>${lines.join("")}</tbody></table></div>`;
+  $("draftOut").querySelectorAll("[data-w]").forEach((b) => b.onclick = () => { week = +b.dataset.w; renderDraft(); });
+}
+
+function renderPublish() {
+  const visible = ["SCHEDULE_DRAFTED", "APPROVED", "PUBLISHED"].includes(S.state) ||
+                  (S.state === "CANCELLED" && S.draft) || publishMsg;
+  $("s4").classList.toggle("hidden", !visible);
+  $("btnApprove").disabled = S.state !== "SCHEDULE_DRAFTED";
+  $("approver").disabled = S.state !== "SCHEDULE_DRAFTED";
+  let html = "";
+  if (S.approver && ["APPROVED", "PUBLISHED"].includes(S.state))
+    html += `<div class="notice info" style="margin-top:12px">Approved by <b style="display:inline">${esc(S.approver)}</b> (human approval).</div>`;
+  if (S.state === "PUBLISHED")
+    html += `<div class="published">✓ Roster published<small>Passed the checker and approved by ${esc(S.approver)}.</small></div>`;
+  else if (publishMsg && publishMsg.kind === "stop")
+    html += `<div class="stop">⛔ Blocked: human approval required<small>${esc(publishMsg.text)}</small></div>`;
+  else if (publishMsg && publishMsg.kind === "warn")
+    html += `<div class="notice bad" style="margin-top:12px">${esc(publishMsg.text)}</div>`;
+  $("publishOut").innerHTML = html;
+}
+
+async function renderAudit() {
+  const { data } = await api("/api/audit?limit=8");
+  const items = (data.entries || []).slice().reverse().map((e) => {
+    const good = e.result === "ok";
+    return `<li><span class="t">${esc(e.ts.slice(11))}</span> · ${esc(ACTION_LABEL[e.action] || e.action)}
+      <span class="r ${good ? "good" : "bad"}">${good ? "OK" : "Refused " + esc(e.result)}</span><br>
+      ${esc(e.from_state)} → ${esc(e.to_state)} · ${esc(e.actor)}
+      ${e.request_source ? `<br><span class="t">${e.request_source === "preset" ? "Preset" : "Typed live"}${(e.request_employees || []).length ? " · " + e.request_employees.map(esc).join(", ") : ""}</span>` : ""}
+      ${e.detail && !good ? `<br><span class="t">${esc(e.detail)}</span>` : ""}</li>`;
+  });
+  $("audit").innerHTML = items.join("") || '<li class="t">No entries yet</li>';
+}
+
+function render() {
+  renderSteps(); renderParse(); renderDraft(); renderPublish();
+  $("btnParse").disabled = !["DRAFT_INPUT", "PARSED"].includes(S.state);
+  $("text").disabled = !["DRAFT_INPUT", "PARSED"].includes(S.state);
+  $("btnCancel").disabled = S.state === "CANCELLED";
+  $("btnReset").disabled = !["CANCELLED", "PUBLISHED"].includes(S.state);
+}
+
+function showTab(name) {
+  $("viewPeople").classList.toggle("hidden", name !== "people");
+  $("viewFlow").classList.toggle("hidden", name !== "flow");
+  $("tabPeople").classList.toggle("on", name === "people");
+  $("tabFlow").classList.toggle("on", name === "flow");
+}
+
+function renderOriginTag() {
+  if (!origin) { $("originTag").innerHTML = ""; return; }
+  const kind = origin.preset_id ? '<span class="badge b-preset">Preset</span>' : '<span class="badge b-live">Typed live</span>';
+  $("originTag").innerHTML = `Source: ${esc(origin.name)} ${kind} (editing the sentence makes it a live request)`;
+}
+
+function fillRequest(employeeId, sentence, presetId) {
+  const who = people && people.employees.find((e) => e.id === employeeId);
+  origin = { employee_id: employeeId, preset_id: presetId || null, name: who ? who.name : employeeId };
+  $("text").value = sentence;
+  showTab("flow"); renderOriginTag(); $("text").focus();
+}
+
+async function loadPeople() {
+  const { data } = await api("/api/employees");
+  people = data;
+  $("peopleMeta").textContent = `${data.count} employees (synthetic data) · roster period ${data.period.start} to ${data.period.end}` +
+    (data.loaded ? " · demo scenario loaded" : " · demo scenario not loaded");
+  $("staff").innerHTML = data.employees.map((e) => {
+    const src = e.source_label ? `<span class="badge src ${e.source === "preset" ? "b-preset" : "b-live"}">${esc(e.source_label)}</span>` : "";
+    const summary = e.summary ? `<div style="margin-top:2px">${esc(e.summary)}</div>` : "";
+    const canFill = e.sentence && ["DRAFT_INPUT", "PARSED"].includes(S ? S.state : "DRAFT_INPUT");
+    const btn = e.sentence ? `<button data-fill="${esc(e.id)}" ${canFill ? "" : "disabled"}>Fill in</button>` : "";
+    const cls = e.kind === "live_slot" ? "slot" : e.kind === "preset" ? "hasreq" : "";
+    return `<tr class="${cls}"><td><b>${esc(e.name)}</b></td><td>${esc(e.id)}</td><td>Station ${esc(e.home_station)}</td>
+      <td>${e.cert_labels.map(esc).join(", ")}</td>
+      <td><span class="badge ${STATUS_CLASS[e.status] || ""}">${esc(e.status_label)}</span>${src}${summary}</td><td>${btn}</td></tr>`;
+  }).join("");
+  $("staff").querySelectorAll("[data-fill]").forEach((b) => b.onclick = () => {
+    const e = data.employees.find((x) => x.id === b.dataset.fill);
+    fillRequest(e.id, e.sentence, e.preset_id);
+  });
+  $("notesWrap").innerHTML = data.live.length ? `<details class="notes"><summary>Presenter notes: the two live-demo employees (click to open)</summary>
+    ${data.live.map((l, i) => `<div class="note-item"><b>${i + 1}. ${esc(l.name)} (${esc(l.employee_id)})</b> — ${esc(l.purpose)}<br>
+      Suggested: <code class="linkish" data-live="${esc(l.employee_id)}" data-s="${esc(l.sentence)}">${esc(l.sentence)}</code><br>
+      Backup: <code class="linkish" data-live="${esc(l.employee_id)}" data-s="${esc(l.backup)}">${esc(l.backup)}</code><br>
+      <span class="examples">Expected: ${esc(l.expected)}</span></div>`).join("")}</details>` : "";
+  $("notesWrap").querySelectorAll("[data-live]").forEach((c) => c.onclick = () => fillRequest(c.dataset.live, c.dataset.s, null));
+  $("btnLoadDemo").disabled = !(S && ["DRAFT_INPUT", "CANCELLED", "PUBLISHED"].includes(S.state));
+}
+
+async function showParserMode() {
+  const { data } = await api("/health");
+  const el = $("parserMode");
+  el.className = "mode " + data.parser_mode;
+  el.textContent = data.parser_mode === "precomputed"
+    ? "Parser: PRECOMPUTED (stored results, no model running)"
+    : `Parser: live model (${data.model})`;
+  el.title = data.parser_mode === "precomputed"
+    ? "Only stored sentences can be parsed. Run with PARSER_MODE=live to use the model."
+    : "Each request is parsed by the local fine-tuned model.";
+}
+
+async function refresh() {
+  showParserMode();
+  const { data } = await api("/api/state");
+  S = data; render(); await renderAudit(); await loadPeople();
+}
+
+function after({ status, data }) {
+  if (data.state) S = data.state;
+  if (status >= 400 && status !== 403) showError(data.error || `Error ${status}`);
+  else showError(null);
+  render(); renderAudit(); loadPeople();
+  return { status, data };
+}
+
+$("btnParse").onclick = async () => {
+  const text = $("text").value.trim();
+  if (!text) { showError("Enter a scheduling request first."); return; }
+  $("parseBusy").classList.remove("hidden"); $("btnParse").disabled = true;
+  publishMsg = null;
+  try {
+    const r = await api("/api/parse", { text, actor: "Supervisor (demo)",
+      employee_id: origin ? origin.employee_id : null, preset_id: origin ? origin.preset_id : null });
+    if (r.data.result) { lastParse = r.data.result; lastOrigin = { ...r.data.origin, preset_match: r.data.preset_match }; }
+    after(r);
+  } finally { $("parseBusy").classList.add("hidden"); render(); }
+};
+
+$("btnConfirm").onclick = async () => {
+  const selected = [...document.querySelectorAll("#parseOut input[type=checkbox]")]
+    .filter((b) => b.checked).map((b) => +b.dataset.i);
+  after(await api("/api/confirm", { selected, actor: "Supervisor (demo)" }));
+};
+
+$("btnDraft").onclick = async () => {
+  $("draftBusy").classList.remove("hidden"); $("btnDraft").disabled = true;
+  try {
+    const r = await api("/api/draft", { actor: "Supervisor (demo)" });
+    if (r.status === 200 && r.data.message) {
+      $("draftOut").dataset.keep = "1";
+      $("draftOut").innerHTML = `<div class="notice bad"><b>No feasible roster (${esc(r.data.solver_status)})</b>${esc(r.data.message)}</div>`;
+    }
+    week = 0; after(r);
+  } finally { $("draftBusy").classList.add("hidden"); render(); }
+};
+
+$("btnApprove").onclick = async () => {
+  const approver = $("approver").value.trim();
+  publishMsg = null;
+  after(await api("/api/approve", { approver }));
+};
+
+$("btnPublish").onclick = async () => {
+  const r = await api("/api/publish", { actor: "Supervisor (demo)" });
+  if (r.status === 403) publishMsg = { kind: "stop", text: r.data.error };
+  else if (r.status !== 200) publishMsg = { kind: "warn", text: r.data.error };
+  else publishMsg = null;
+  after(r);
+};
+
+const cancel = async () => { publishMsg = null; after(await api("/api/cancel", { actor: "Supervisor (demo)" })); };
+$("btnCancel").onclick = cancel;
+$("btnCancel2").onclick = cancel;
+$("btnReset").onclick = async () => {
+  publishMsg = null; lastParse = null; lastOrigin = null; origin = null; renderOriginTag(); $("text").value = ""; $("draftOut").innerHTML = "";
+  after(await api("/api/reset", { actor: "Supervisor (demo)" }));
+};
+$("btnLoadDemo").onclick = async () => {
+  origin = null; renderOriginTag(); lastParse = null; lastOrigin = null; publishMsg = null;
+  $("text").value = ""; $("draftOut").innerHTML = "";
+  after(await api("/api/demo/load", { actor: "Supervisor (demo)" }));
+};
+$("tabPeople").onclick = () => showTab("people");
+$("tabFlow").onclick = () => showTab("flow");
+$("text").addEventListener("input", () => { if (origin && origin.preset_id) { origin = { ...origin, preset_id: null }; renderOriginTag(); } });
+document.querySelectorAll("[data-ex]").forEach((a) => a.onclick = () => { $("text").value = a.dataset.ex; origin = null; renderOriginTag(); });
+
+refresh();
+</script>
+</body>
+</html>

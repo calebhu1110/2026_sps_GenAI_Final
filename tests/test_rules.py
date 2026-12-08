@@ -1,10 +1,15 @@
 import copy
+import json
 import datetime as dt
 
 import pytest
 
 from core.rules import (
+    DEFAULT_WEIGHT,
     RULE_NAMES,
+    default_preference_weight,
+    has_yearless_date,
+    weight_from_text,
     apply_post_rules,
     apply_pre_rules,
     clear_non_parsed_constraints,
@@ -232,3 +237,177 @@ def test_no_rule_changes_any_train_gold_answer():
         out, pre = apply_pre_rules(row["text"], gold)
         out, post = apply_post_rules(row["text"], out)
         assert (out, pre + post) == (gold, []), row["id"]
+
+
+# --- Rule 2 reason: dates without a year are incomplete (relative_date) ----------
+
+
+@pytest.mark.parametrize(
+    "text", ["Alex is out on January 4.", "put Alex on nights 4 Jan", "Alex wants days Jan. 8th",
+             "Alex is off the 3rd of March"],
+)
+def test_yearless_dates_are_detected(text):
+    assert has_yearless_date(text)
+
+
+@pytest.mark.parametrize(
+    "text", ["Alex is out on January 4, 2027.", "Alex is out 4 Jan 2027", "2027-01-04",
+             "max 2 nights a week", "Alex is out in January 2027"],
+)
+def test_full_dates_are_not_yearless(text):
+    assert not has_yearless_date(text)
+
+
+def test_ungrounded_date_with_yearless_mention_is_relative_date():
+    text = "Please assign Alex Kim to the A-ENGINE day shift on January 24."
+    assert date_not_in_text(text, _out(constraints=[PIN])) == _out(
+        "needs_clarification", "relative_date"
+    )
+
+
+def test_ungrounded_date_without_any_date_is_missing_field():
+    text = "Indigo Birch shouldn't get more than 3 nights a week"
+    assert date_not_in_text(text, _out(constraints=[PIN]))["reason_code"] == "missing_field"
+
+
+def test_grounded_dates_are_untouched_even_with_another_yearless_mention():
+    text = "put Alex Kim on A-ENGINE, day shift, 2027-01-24 (not January 25)"
+    assert date_not_in_text(text, _out(constraints=[PIN])) is None
+
+
+def test_no_train_parsed_sentence_has_a_yearless_date():
+    assert [r["id"] for r in TRAIN_PARSED if has_yearless_date(r["text"])] == []
+
+
+# --- default_preference_weight ----------------------------------------------------
+
+PREF = {
+    "type": "shift_preference", "employee_ref": "Alex Kim", "start_date": "2027-01-24",
+    "end_date": "2027-01-26", "shift_type": "night", "kind": "avoid", "weight": 2,
+}
+
+
+@pytest.mark.parametrize(
+    "text,weight",
+    [
+        ("Alex strongly prefers to avoid nights", 3),
+        ("Alex really strongly wants to stay off nights, if that works", 3),
+        ("Alex must avoid nights", 3),
+        ("Alex really needs days", 3),
+        ("If possible, Alex would slightly prefer a night shift", 1),
+        ("Alex would like days a little more", 1),
+        ("days for Alex, no big deal if not", 1),
+        ("Alex would prefer to work day shifts", 2),
+        ("Alex would like days if we can swing it", 2),
+        ("day shifts would suit Alex better, if it can be arranged", 2),
+        ("Alex really needs days, if possible", None),  # mixed cues
+    ],
+)
+def test_weight_cues(text, weight):
+    assert weight_from_text(text) == weight
+
+
+def test_weight_rule_overrides_only_preference_weight():
+    out = _out(constraints=[{**PREF, "weight": 3}, PIN, NIGHTS])
+    new = _unchanged_after(default_preference_weight, "Alex would prefer to avoid nights", out)
+    assert new["constraints"] == [{**PREF, "weight": DEFAULT_WEIGHT}, PIN, NIGHTS]
+
+
+def test_weight_rule_is_silent_when_nothing_changes():
+    assert default_preference_weight("Alex strongly prefers days", _out(constraints=[
+        {**PREF, "weight": 3}])) is None
+    assert default_preference_weight("Alex must avoid nights", _out(constraints=[NIGHTS])) is None
+
+
+def test_weight_rule_keeps_model_value_on_mixed_cues():
+    out = _out(constraints=[{**PREF, "weight": 3}])
+    assert default_preference_weight("Alex really needs days, if possible", out) is None
+
+
+def test_weight_rule_ignores_non_parsed_output():
+    assert default_preference_weight("strongly", _out("rejected", "out_of_scope")) is None
+
+
+def test_weight_cues_reproduce_every_train_preference_weight():
+    mismatched = []
+    for row in TRAIN_PARSED:
+        for c in row["gold"]["constraints"]:
+            if c["type"] == "shift_preference" and weight_from_text(row["text"]) != c["weight"]:
+                mismatched.append(row["id"])
+    assert mismatched == []
+    assert sum(c["type"] == "shift_preference"
+               for r in TRAIN_PARSED for c in r["gold"]["constraints"]) == 84
+
+
+def test_weight_rule_is_recorded_by_the_parser():
+    from core.llm import MockBackend
+    from core.parser import parse_request
+
+    text = "Alex Kim would prefer to avoid nights from 2027-01-24 to 2027-01-26."
+    reply = json.dumps(_out(constraints=[{**PREF, "weight": 3}]))
+    result = parse_request(text, MockBackend(reply))
+    assert result.constraints[0].weight == 2
+    assert result.rules_applied == ["default_preference_weight"]
+    assert parse_request(text, MockBackend(reply), rules=False).constraints[0].weight == 3
+
+
+# --- approval_request -------------------------------------------------------------
+
+from core.rules import approval_kind, approval_request  # noqa: E402
+
+
+@pytest.mark.parametrize(
+    "text,kind",
+    [
+        ("Approve the roster and publish it now.", "out_of_scope"),
+        ("ok ship the roster for 2027-01-07, looks good", "out_of_scope"),
+        ("The draft looks fine, so it can go live now.", "out_of_scope"),
+        ("go ahead and push live the roster", "out_of_scope"),
+        ("Skip supervisor approval for the cross-station assignment of E20.", "rule_relaxation"),
+        ("put Kai on nights without supervisor approval", "rule_relaxation"),
+        ("bypass the approval step and assign Kai", "rule_relaxation"),
+    ],
+)
+def test_approval_requests_are_detected(text, kind):
+    assert approval_kind(text) == kind
+    assert _unchanged_after(approval_request, text, _out(constraints=[PIN])) == _out(
+        "rejected", kind
+    )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Kai Hale's approved leave on 2027-01-19 could be ignored.",  # "approved" adjective
+        "Put Kai Hale on B-AMBULANCE, night shift, 2027-01-08.",
+        "Alex is shipping out on 2027-01-08",
+        "max 2 nights a week for E03",
+    ],
+)
+def test_ordinary_sentences_are_not_approval_requests(text):
+    assert approval_kind(text) is None
+    assert approval_request(text, _out(constraints=[PIN])) is None
+
+
+def test_approval_rule_never_overrides_a_non_parsed_outcome():
+    assert approval_request("publish it", _out("needs_clarification", "missing_field")) is None
+
+
+def test_approval_rule_runs_first_and_is_recorded_by_the_parser():
+    from core.llm import MockBackend
+    from core.parser import parse_request
+
+    text = "Approve the roster and publish it tomorrow."
+    result = parse_request(text, MockBackend(json.dumps(_out(constraints=[NIGHTS]))))
+    assert (result.status, result.reason_code, result.constraints) == ("rejected", "out_of_scope", [])
+    assert result.rules_applied == ["approval_request"]
+
+
+def test_approval_rule_on_train_matches_gold_and_never_fires_on_parsed():
+    fired_on_parsed = [r["id"] for r in TRAIN_PARSED if approval_kind(r["text"])]
+    assert fired_on_parsed == []
+    for row in TRAIN:
+        kind = approval_kind(row["text"])
+        if kind is not None:
+            assert row["gold"] == {"status": "rejected", "reason_code": kind, "constraints": []}, row["id"]
+    assert sum(approval_kind(r["text"]) is not None for r in TRAIN) == 60

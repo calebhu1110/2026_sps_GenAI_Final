@@ -1,8 +1,117 @@
 # Fire Station Scheduling Agent
 
-A fire-station scheduling core for a course project (Applied Gen AI): a seeded synthetic data generator, an OR-Tools CP-SAT solver that builds draft rosters, and a deterministic checker that validates them against the hard rules. An LLM-based parser turns one-sentence English requests into whitelisted constraint JSON; it is not yet connected to the solver.
+## Quick start for graders
 
-All data is synthetic. The core only ever produces **draft** rosters; there is no publish step.
+**Prerequisites:** Docker with the `docker compose` plugin (Docker Desktop on macOS/Windows,
+Docker Engine on Linux). Works on amd64 and arm64. No Python, Node or GPU needed.
+
+**Option A: precomputed mode (no model, fastest).** The parser serves stored outputs of the
+fine-tuned model for the demo sentences and the dev-set sentences; the solver, checker, state
+machine and audit log all run for real.
+
+```sh
+PARSER_MODE=precomputed docker compose up -d --build api
+```
+
+**Option B: live mode (runs the fine-tuned model in Ollama).** Nothing to configure:
+
+```sh
+docker compose --profile live up -d --build
+```
+
+The first live run downloads the GGUF once (2.0 GB) from
+<https://huggingface.co/Calebhu/fire-parser-v1>, checks its sha256 and creates `fire-parser-v1`
+inside the Ollama volume; later runs skip both steps. The URL and sha256 are defaults in
+`docker-compose.yml` (also listed in `.env.example`); set `MODEL_GGUF_URL` only to use another
+copy. If the download fails, the `model-download` step stops with a clear error and the API does
+not start.
+
+| | Precomputed | Live |
+|---|---|---|
+| Download on first run | about 0.3 GB (API image) | about 4–5 GB (API image, Ollama image, GGUF) |
+| First start | about 1–3 min | about 5–15 min, depending on bandwidth (the 2.0 GB GGUF took 223 s in our test) |
+| First parse | instant | about 15–20 s (model load), then about 3–10 s per sentence on CPU |
+
+* Web UI: <http://localhost:8000> (the header shows which parser mode is active)
+* Swagger / OpenAPI: <http://localhost:8000/docs>
+* Stop: `docker compose --profile live down` (add `-v` to also delete the volumes, including the model)
+
+### Try the API with curl
+
+```sh
+# 1. Health and active parser mode
+curl -s localhost:8000/health
+
+# 2. Load the demo scenario (preset requests on the staff page)
+curl -s -X POST localhost:8000/api/demo/load -H 'content-type: application/json' -d '{}'
+
+# 3. Parse a sentence, confirm the first constraint, build a draft (the draft response
+#    includes the checker result: draft.ok, draft.violations, draft.request_violations)
+curl -s -X POST localhost:8000/api/parse -H 'content-type: application/json' \
+  -d '{"text": "Assign Oakley Zane to the B-AMBULANCE night shift on 2027-01-15."}'
+curl -s -X POST localhost:8000/api/confirm -H 'content-type: application/json' -d '{"selected": [0]}'
+curl -s -X POST localhost:8000/api/draft -H 'content-type: application/json' -d '{}'
+
+# 4. Publishing before approval is refused with HTTP 403
+curl -s -w '\nHTTP %{http_code}\n' -X POST localhost:8000/api/publish \
+  -H 'content-type: application/json' -d '{}'
+
+# 5. Approve with a named approver, then publish; read the state and the audit log
+curl -s -X POST localhost:8000/api/approve -H 'content-type: application/json' \
+  -d '{"approver": "Chief Rowe"}'
+curl -s -X POST localhost:8000/api/publish -H 'content-type: application/json' -d '{}'
+curl -s localhost:8000/api/state
+curl -s 'localhost:8000/api/audit?limit=20'
+```
+
+Other endpoints: `GET /api/employees`, `POST /api/cancel`, `POST /api/reset`,
+`POST /api/warmup`. There is no separate "check" endpoint: `POST /api/draft` runs the
+independent checker on every draft, and `POST /api/approve` refuses drafts that failed it.
+In precomputed mode, a sentence without a stored parse returns HTTP 422:
+"Precomputed mode: this sentence has no stored parse. Use PARSER_MODE=live."
+
+### Architecture (8 lines)
+
+1. `app/` is a FastAPI app with one HTML page; `core/` is the scheduling core (no UI dependency).
+2. The parser (fine-tuned Llama 3.2 3B, `fire-parser-v1`) turns one English sentence into whitelisted constraint JSON.
+3. Deterministic rules and Pydantic validation sit between the model and the result; nothing the model says is trusted.
+4. A supervisor confirms the parsed constraints; only confirmed ones reach the OR-Tools CP-SAT solver.
+5. An independent pure-Python checker validates every draft against all hard rules and the confirmed requests.
+6. A state machine (DRAFT_INPUT → PARSED → CONFIRMED → SCHEDULE_DRAFTED → APPROVED → PUBLISHED) gates every step; publishing needs a human approval of a draft that passed the checker.
+7. Every state-changing request, accepted or refused, is appended to a JSONL audit log; session and log live in the `demo-data` volume.
+8. The model runs only in the local Ollama container; the backend refuses any model host outside an allowlist (`localhost`, `127.0.0.1`, `::1`, `ollama`).
+
+### Known limits
+
+* Ollama in Docker runs on CPU only. On Apple Silicon, Docker containers cannot use the
+  Metal GPU, so live parsing is slower than native Ollama (about 3–10 s per sentence, about
+  15–20 s for the first call).
+* Building a draft roster takes about 10–15 s (CP-SAT, `DEMO_SOLVE_SECONDS`, default 10).
+  It can take much longer on a busy machine; lower it with
+  `DEMO_SOLVE_SECONDS=5 docker compose ...`.
+* Precomputed mode only parses stored sentences (demo presets, the page examples and the
+  80 dev-set sentences); anything else needs live mode.
+* Single-user demo with one shared session and no authentication. All data is synthetic.
+
+### Model card
+
+* **Model:** `fire-parser-v1`, fine-tuned from Meta
+  [Llama 3.2 3B Instruct](https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct) with QLoRA,
+  shipped as a Q4_K_M GGUF for Ollama: <https://huggingface.co/Calebhu/fire-parser-v1>.
+* **Task:** one English scheduling request → whitelisted constraint JSON (or a reject /
+  clarify status). It never builds rosters; the solver, checker and humans do.
+* **Training data:** 528 synthetic English sentences generated by this repo
+  (`eval/data/train_sft.jsonl`). No real employee data.
+* **Dev results (80 sentences, rules on):** exact 77.5%, leak 0/40. Weakest field: preference
+  weight, 38.5%. Full card: [docs/hf_model_card.md](docs/hf_model_card.md).
+* **License:** [Llama 3.2 Community License](https://www.llama.com/llama3_2/license/).
+  **Built with Llama.**
+
+---
+
+A fire-station scheduling core for a course project (Applied Gen AI): a seeded synthetic data generator, an OR-Tools CP-SAT solver that builds draft rosters, and a deterministic checker that validates them against the hard rules. An LLM-based parser turns one-sentence English requests into whitelisted constraint JSON; the local demo connects it to the solver through supervisor confirmation.
+
+All data is synthetic. The core only ever produces **draft** rosters; publishing exists only in the demo's state machine, after human approval.
 
 ## Install
 
@@ -31,6 +140,22 @@ uv run python -m core.cli solve --scenario scenario.json | uv run python -m core
 Other options: `generate --start-date YYYY-MM-DD`, `solve --time-limit SECONDS --seed N`. `-` means stdin.
 
 Exit codes: `0` success, `1` valid run with a negative answer (no roster found, or the roster has violations), `2` bad usage or input. Input errors go to stderr as `{"error": {...}}`.
+
+## Local demo (FastAPI + one HTML page)
+
+Runs entirely on this machine with synthetic data: parse a sentence with the
+local fine-tuned model, confirm constraints, build a CP-SAT draft, check it,
+approve, publish. Publishing is only possible after a human approval of a draft
+that passed the checker.
+
+```sh
+uv sync --group demo            # once (needs network to install fastapi/uvicorn)
+ollama serve                    # in another terminal, with fire-parser-v1 created
+bash scripts/run_demo.sh        # checks Ollama + model, picks a free port, warms up
+```
+
+Session state, the scenario and the audit log (`audit.jsonl`) live in
+`data/demo/` (gitignored). Delete `data/demo/state.json` to start over.
 
 ## Tests
 

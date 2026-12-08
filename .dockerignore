@@ -1,0 +1,9 @@
+# Allowlist: only what the API image needs. Never ship .env, models or data.
+*
+!pyproject.toml
+!uv.lock
+!core/**
+!app/**
+!docker/download_model.py
+**/__pycache__
+**/*.pyc
