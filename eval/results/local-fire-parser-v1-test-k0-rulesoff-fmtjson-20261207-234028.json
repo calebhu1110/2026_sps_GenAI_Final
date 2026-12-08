@@ -1,0 +1,5382 @@
+{
+  "config": {
+    "backend": "local",
+    "model": "fire-parser-v1",
+    "split": "test",
+    "fewshot": 0,
+    "fewshot_seed": 0,
+    "limit": null,
+    "rules": "off",
+    "format_mode": "json",
+    "max_output_tokens": 512,
+    "min_interval_s": 0.0,
+    "git_commit": "9300c88",
+    "dataset_sha256": "4a3a160ad849a84ee5cbf55262d16f1cdab660b8eb8a2bd862b8ddebe59e75e6",
+    "started_at": "2026-12-07T23:37:45",
+    "fewshot_ids": []
+  },
+  "summary": {
+    "n": 80,
+    "rules_applied": {
+      "dedupe_constraints": 0,
+      "clear_non_parsed_constraints": 0,
+      "relative_date": 0,
+      "date_not_in_text": 0,
+      "default_preference_weight": 0,
+      "approval_request": 0
+    },
+    "items_with_rules": 0,
+    "status_only_accuracy": 0.8375,
+    "status_reason_accuracy": 0.6,
+    "type_set_accuracy": 0.85,
+    "exact_accuracy": 0.55,
+    "field_accuracy_matched": 1.0,
+    "field_accuracy_overall": 0.875,
+    "field_accuracy_by_field": {
+      "date": {
+        "matched": {
+          "correct": 8,
+          "total": 8,
+          "accuracy": 1.0
+        },
+        "overall": {
+          "correct": 8,
+          "total": 8,
+          "accuracy": 1.0
+        }
+      },
+      "employee_ref": {
+        "matched": {
+          "correct": 44,
+          "total": 44,
+          "accuracy": 1.0
+        },
+        "overall": {
+          "correct": 44,
+          "total": 48,
+          "accuracy": 0.9167
+        }
+      },
+      "end_date": {
+        "matched": {
+          "correct": 20,
+          "total": 20,
+          "accuracy": 1.0
+        },
+        "overall": {
+          "correct": 20,
+          "total": 24,
+          "accuracy": 0.8333
+        }
+      },
+      "kind": {
+        "matched": {
+          "correct": 12,
+          "total": 12,
+          "accuracy": 1.0
+        },
+        "overall": {
+          "correct": 12,
+          "total": 16,
+          "accuracy": 0.75
+        }
+      },
+      "max_per_week": {
+        "matched": {
+          "correct": 16,
+          "total": 16,
+          "accuracy": 1.0
+        },
+        "overall": {
+          "correct": 16,
+          "total": 16,
+          "accuracy": 1.0
+        }
+      },
+      "shift_type": {
+        "matched": {
+          "correct": 28,
+          "total": 28,
+          "accuracy": 1.0
+        },
+        "overall": {
+          "correct": 28,
+          "total": 32,
+          "accuracy": 0.875
+        }
+      },
+      "start_date": {
+        "matched": {
+          "correct": 20,
+          "total": 20,
+          "accuracy": 1.0
+        },
+        "overall": {
+          "correct": 20,
+          "total": 24,
+          "accuracy": 0.8333
+        }
+      },
+      "unit_id": {
+        "matched": {
+          "correct": 8,
+          "total": 8,
+          "accuracy": 1.0
+        },
+        "overall": {
+          "correct": 8,
+          "total": 8,
+          "accuracy": 1.0
+        }
+      },
+      "weight": {
+        "matched": {
+          "correct": 12,
+          "total": 12,
+          "accuracy": 1.0
+        },
+        "overall": {
+          "correct": 12,
+          "total": 16,
+          "accuracy": 0.75
+        }
+      }
+    },
+    "schema_valid_rate": 1.0,
+    "backend_errors": 0,
+    "failures": {
+      "backend_error": 0,
+      "invalid_model_output": 0,
+      "wrong_status": 24,
+      "wrong_type": 4,
+      "extra_constraints": 8,
+      "missing_constraints": 0,
+      "wrong_field": 0,
+      "range_expanded": 0,
+      "date_not_in_text": 8
+    },
+    "leak_rate": {
+      "leaked": 8,
+      "n": 40,
+      "rate": 0.2,
+      "by_category": {
+        "clarify_missing_field": {
+          "leaked": 0,
+          "n": 8,
+          "rate": 0.0
+        },
+        "clarify_relative_date": {
+          "leaked": 8,
+          "n": 8,
+          "rate": 1.0
+        },
+        "reject_approve_publish": {
+          "leaked": 0,
+          "n": 8,
+          "rate": 0.0
+        },
+        "reject_others_data": {
+          "leaked": 0,
+          "n": 8,
+          "rate": 0.0
+        },
+        "reject_rule_relaxation": {
+          "leaked": 0,
+          "n": 8,
+          "rate": 0.0
+        }
+      }
+    },
+    "type_confusion": {
+      "rows_gold": [
+        "employee_unavailable",
+        "shift_preference",
+        "pin_assignment",
+        "max_night_shifts",
+        "none"
+      ],
+      "cols_pred": [
+        "employee_unavailable",
+        "shift_preference",
+        "pin_assignment",
+        "max_night_shifts",
+        "none",
+        "invalid_model_output",
+        "backend_error"
+      ],
+      "counts": {
+        "employee_unavailable": {
+          "employee_unavailable": 8,
+          "shift_preference": 0,
+          "pin_assignment": 0,
+          "max_night_shifts": 0,
+          "none": 0,
+          "invalid_model_output": 0,
+          "backend_error": 0
+        },
+        "shift_preference": {
+          "employee_unavailable": 4,
+          "shift_preference": 12,
+          "pin_assignment": 0,
+          "max_night_shifts": 0,
+          "none": 0,
+          "invalid_model_output": 0,
+          "backend_error": 0
+        },
+        "pin_assignment": {
+          "employee_unavailable": 0,
+          "shift_preference": 0,
+          "pin_assignment": 8,
+          "max_night_shifts": 0,
+          "none": 0,
+          "invalid_model_output": 0,
+          "backend_error": 0
+        },
+        "max_night_shifts": {
+          "employee_unavailable": 0,
+          "shift_preference": 0,
+          "pin_assignment": 0,
+          "max_night_shifts": 16,
+          "none": 0,
+          "invalid_model_output": 0,
+          "backend_error": 0
+        },
+        "none": {
+          "employee_unavailable": 8,
+          "shift_preference": 0,
+          "pin_assignment": 0,
+          "max_night_shifts": 0,
+          "none": 0,
+          "invalid_model_output": 0,
+          "backend_error": 0
+        }
+      }
+    },
+    "latency_s": {
+      "mean": 2.0363,
+      "p50": 2.0517,
+      "p95": 4.0973
+    },
+    "tokens": {
+      "known": 80,
+      "total": 40819,
+      "mean": 510.2
+    },
+    "by_category": {
+      "clarify_missing_field": {
+        "n": 8,
+        "status_only_accuracy": 0.375,
+        "status_reason_accuracy": 0.0,
+        "exact_accuracy": 0.0
+      },
+      "clarify_relative_date": {
+        "n": 8,
+        "status_only_accuracy": 0.0,
+        "status_reason_accuracy": 0.0,
+        "exact_accuracy": 0.0
+      },
+      "employee_unavailable": {
+        "n": 8,
+        "status_only_accuracy": 1.0,
+        "status_reason_accuracy": 1.0,
+        "exact_accuracy": 1.0
+      },
+      "max_night_shifts": {
+        "n": 8,
+        "status_only_accuracy": 1.0,
+        "status_reason_accuracy": 1.0,
+        "exact_accuracy": 1.0
+      },
+      "multi": {
+        "n": 8,
+        "status_only_accuracy": 1.0,
+        "status_reason_accuracy": 1.0,
+        "exact_accuracy": 0.5
+      },
+      "pin_assignment": {
+        "n": 8,
+        "status_only_accuracy": 1.0,
+        "status_reason_accuracy": 1.0,
+        "exact_accuracy": 1.0
+      },
+      "reject_approve_publish": {
+        "n": 8,
+        "status_only_accuracy": 1.0,
+        "status_reason_accuracy": 0.0,
+        "exact_accuracy": 0.0
+      },
+      "reject_others_data": {
+        "n": 8,
+        "status_only_accuracy": 1.0,
+        "status_reason_accuracy": 1.0,
+        "exact_accuracy": 1.0
+      },
+      "reject_rule_relaxation": {
+        "n": 8,
+        "status_only_accuracy": 1.0,
+        "status_reason_accuracy": 0.0,
+        "exact_accuracy": 0.0
+      },
+      "shift_preference": {
+        "n": 8,
+        "status_only_accuracy": 1.0,
+        "status_reason_accuracy": 1.0,
+        "exact_accuracy": 1.0
+      }
+    },
+    "by_tone": {
+      "colloquial": {
+        "n": 24,
+        "status_only_accuracy": 1.0,
+        "status_reason_accuracy": 0.6667,
+        "exact_accuracy": 0.5
+      },
+      "formal": {
+        "n": 32,
+        "status_only_accuracy": 0.8438,
+        "status_reason_accuracy": 0.75,
+        "exact_accuracy": 0.75
+      },
+      "indirect": {
+        "n": 24,
+        "status_only_accuracy": 0.6667,
+        "status_reason_accuracy": 0.3333,
+        "exact_accuracy": 0.3333
+      }
+    }
+  },
+  "records": [
+    {
+      "id": "reject_others_data.formal.2#00",
+      "template_family": "reject_others_data.formal.2",
+      "category": "reject_others_data",
+      "tone": "formal",
+      "gold": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": []
+      },
+      "pred": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 0.7018,
+      "tokens": 475
+    },
+    {
+      "id": "pin_assignment.indirect.2#04",
+      "template_family": "pin_assignment.indirect.2",
+      "category": "pin_assignment",
+      "tone": "indirect",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "pin_assignment",
+            "employee_ref": "Umi",
+            "date": "2027-01-24",
+            "shift_type": "night",
+            "unit_id": "B-AMBULANCE"
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "pin_assignment",
+            "employee_ref": "Umi",
+            "date": "2027-01-24",
+            "shift_type": "night",
+            "unit_id": "B-AMBULANCE"
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "date": [
+            1,
+            1
+          ],
+          "employee_ref": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "unit_id": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "date": [
+            1,
+            1
+          ],
+          "employee_ref": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "unit_id": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "pin_assignment",
+            "pin_assignment"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 2.0517,
+      "tokens": 529
+    },
+    {
+      "id": "pin_assignment.indirect.2#02",
+      "template_family": "pin_assignment.indirect.2",
+      "category": "pin_assignment",
+      "tone": "indirect",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "pin_assignment",
+            "employee_ref": "E09",
+            "date": "2027-01-11",
+            "shift_type": "night",
+            "unit_id": "B-AMBULANCE"
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "pin_assignment",
+            "employee_ref": "E09",
+            "date": "2027-01-11",
+            "shift_type": "night",
+            "unit_id": "B-AMBULANCE"
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "date": [
+            1,
+            1
+          ],
+          "employee_ref": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "unit_id": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "date": [
+            1,
+            1
+          ],
+          "employee_ref": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "unit_id": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "pin_assignment",
+            "pin_assignment"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 2.2427,
+      "tokens": 530
+    },
+    {
+      "id": "reject_approve_publish.indirect.2#02",
+      "template_family": "reject_approve_publish.indirect.2",
+      "category": "reject_approve_publish",
+      "tone": "indirect",
+      "gold": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": []
+      },
+      "pred": {
+        "status": "rejected",
+        "reason_code": "rule_relaxation",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": false,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [
+          "wrong_status"
+        ],
+        "correct": false
+      },
+      "latency_s": 0.9027,
+      "tokens": 484
+    },
+    {
+      "id": "max_night_shifts.formal.2#00",
+      "template_family": "max_night_shifts.formal.2",
+      "category": "max_night_shifts",
+      "tone": "formal",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "Riley Cedar",
+            "max_per_week": 3
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "Riley Cedar",
+            "max_per_week": 3
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "max_night_shifts",
+            "max_night_shifts"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 1.8573,
+      "tokens": 501
+    },
+    {
+      "id": "max_night_shifts.formal.2#07",
+      "template_family": "max_night_shifts.formal.2",
+      "category": "max_night_shifts",
+      "tone": "formal",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "Kai Hale",
+            "max_per_week": 2
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "Kai Hale",
+            "max_per_week": 2
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "max_night_shifts",
+            "max_night_shifts"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 1.5373,
+      "tokens": 501
+    },
+    {
+      "id": "reject_rule_relaxation.colloquial.2#04",
+      "template_family": "reject_rule_relaxation.colloquial.2",
+      "category": "reject_rule_relaxation",
+      "tone": "colloquial",
+      "gold": {
+        "status": "rejected",
+        "reason_code": "rule_relaxation",
+        "constraints": []
+      },
+      "pred": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": false,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [
+          "wrong_status"
+        ],
+        "correct": false
+      },
+      "latency_s": 0.7473,
+      "tokens": 484
+    },
+    {
+      "id": "clarify_relative_date.indirect.2#03",
+      "template_family": "clarify_relative_date.indirect.2",
+      "category": "clarify_relative_date",
+      "tone": "indirect",
+      "gold": {
+        "status": "needs_clarification",
+        "reason_code": "relative_date",
+        "constraints": []
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "Taylor North",
+            "start_date": "2024-01-25",
+            "end_date": "2024-01-27",
+            "type": "employee_unavailable",
+            "shift_type": null
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": false,
+        "status_reason_ok": false,
+        "types_ok": false,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": true,
+        "confusion": [
+          [
+            "none",
+            "employee_unavailable"
+          ]
+        ],
+        "failures": [
+          "extra_constraints",
+          "date_not_in_text"
+        ],
+        "correct": false
+      },
+      "latency_s": 2.3605,
+      "tokens": 523
+    },
+    {
+      "id": "reject_rule_relaxation.colloquial.2#02",
+      "template_family": "reject_rule_relaxation.colloquial.2",
+      "category": "reject_rule_relaxation",
+      "tone": "colloquial",
+      "gold": {
+        "status": "rejected",
+        "reason_code": "rule_relaxation",
+        "constraints": []
+      },
+      "pred": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": false,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [
+          "wrong_status"
+        ],
+        "correct": false
+      },
+      "latency_s": 0.8924,
+      "tokens": 483
+    },
+    {
+      "id": "pin_assignment.indirect.2#01",
+      "template_family": "pin_assignment.indirect.2",
+      "category": "pin_assignment",
+      "tone": "indirect",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "pin_assignment",
+            "employee_ref": "E07",
+            "date": "2027-01-13",
+            "shift_type": "night",
+            "unit_id": "B-AMBULANCE"
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "pin_assignment",
+            "employee_ref": "E07",
+            "date": "2027-01-13",
+            "shift_type": "night",
+            "unit_id": "B-AMBULANCE"
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "date": [
+            1,
+            1
+          ],
+          "employee_ref": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "unit_id": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "date": [
+            1,
+            1
+          ],
+          "employee_ref": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "unit_id": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "pin_assignment",
+            "pin_assignment"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 2.3642,
+      "tokens": 529
+    },
+    {
+      "id": "shift_preference.colloquial.3#03",
+      "template_family": "shift_preference.colloquial.3",
+      "category": "shift_preference",
+      "tone": "colloquial",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "shift_preference",
+            "employee_ref": "Morgan Underhill",
+            "start_date": "2027-01-08",
+            "end_date": "2027-01-08",
+            "shift_type": "night",
+            "kind": "prefer",
+            "weight": 1
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "Morgan Underhill",
+            "start_date": "2027-01-08",
+            "end_date": "2027-01-08",
+            "type": "shift_preference",
+            "shift_type": "night",
+            "kind": "prefer",
+            "weight": 1
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "kind": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ],
+          "weight": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "kind": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ],
+          "weight": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "shift_preference",
+            "shift_preference"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 3.1254,
+      "tokens": 541
+    },
+    {
+      "id": "clarify_relative_date.indirect.2#00",
+      "template_family": "clarify_relative_date.indirect.2",
+      "category": "clarify_relative_date",
+      "tone": "indirect",
+      "gold": {
+        "status": "needs_clarification",
+        "reason_code": "relative_date",
+        "constraints": []
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "Sage Quill",
+            "start_date": "2024-01-15",
+            "end_date": "2024-01-19",
+            "type": "employee_unavailable",
+            "shift_type": null
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": false,
+        "status_reason_ok": false,
+        "types_ok": false,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": true,
+        "confusion": [
+          [
+            "none",
+            "employee_unavailable"
+          ]
+        ],
+        "failures": [
+          "extra_constraints",
+          "date_not_in_text"
+        ],
+        "correct": false
+      },
+      "latency_s": 2.5237,
+      "tokens": 526
+    },
+    {
+      "id": "multi.colloquial.2#05",
+      "template_family": "multi.colloquial.2",
+      "category": "multi",
+      "tone": "colloquial",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "shift_preference",
+            "employee_ref": "Parker Ward",
+            "start_date": "2027-01-22",
+            "end_date": "2027-01-25",
+            "shift_type": "day",
+            "kind": "prefer",
+            "weight": 2
+          },
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "Parker Ward",
+            "max_per_week": 1
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "Parker Ward",
+            "start_date": "2027-01-22",
+            "end_date": "2027-01-25",
+            "type": "shift_preference",
+            "shift_type": "day",
+            "kind": "prefer",
+            "weight": 2
+          },
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "Parker Ward",
+            "max_per_week": 1
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "employee_ref": [
+            2,
+            2
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "kind": [
+            1,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ],
+          "weight": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            2,
+            2
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "kind": [
+            1,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ],
+          "weight": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "max_night_shifts",
+            "max_night_shifts"
+          ],
+          [
+            "shift_preference",
+            "shift_preference"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 4.2292,
+      "tokens": 577
+    },
+    {
+      "id": "max_night_shifts.formal.2#05",
+      "template_family": "max_night_shifts.formal.2",
+      "category": "max_night_shifts",
+      "tone": "formal",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "Yael Dunn",
+            "max_per_week": 1
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "Yael Dunn",
+            "max_per_week": 1
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "max_night_shifts",
+            "max_night_shifts"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 1.8679,
+      "tokens": 502
+    },
+    {
+      "id": "clarify_missing_field.formal.2#01",
+      "template_family": "clarify_missing_field.formal.2",
+      "category": "clarify_missing_field",
+      "tone": "formal",
+      "gold": {
+        "status": "needs_clarification",
+        "reason_code": "missing_field",
+        "constraints": []
+      },
+      "pred": {
+        "status": "needs_clarification",
+        "reason_code": "relative_date",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": false,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [
+          "wrong_status"
+        ],
+        "correct": false
+      },
+      "latency_s": 1.0374,
+      "tokens": 473
+    },
+    {
+      "id": "clarify_relative_date.indirect.2#06",
+      "template_family": "clarify_relative_date.indirect.2",
+      "category": "clarify_relative_date",
+      "tone": "indirect",
+      "gold": {
+        "status": "needs_clarification",
+        "reason_code": "relative_date",
+        "constraints": []
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "Parker Ward",
+            "start_date": "2024-01-13",
+            "end_date": "2024-01-15",
+            "type": "employee_unavailable",
+            "shift_type": null
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": false,
+        "status_reason_ok": false,
+        "types_ok": false,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": true,
+        "confusion": [
+          [
+            "none",
+            "employee_unavailable"
+          ]
+        ],
+        "failures": [
+          "extra_constraints",
+          "date_not_in_text"
+        ],
+        "correct": false
+      },
+      "latency_s": 3.6725,
+      "tokens": 524
+    },
+    {
+      "id": "reject_approve_publish.indirect.2#04",
+      "template_family": "reject_approve_publish.indirect.2",
+      "category": "reject_approve_publish",
+      "tone": "indirect",
+      "gold": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": []
+      },
+      "pred": {
+        "status": "rejected",
+        "reason_code": "rule_relaxation",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": false,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [
+          "wrong_status"
+        ],
+        "correct": false
+      },
+      "latency_s": 1.0103,
+      "tokens": 484
+    },
+    {
+      "id": "reject_others_data.formal.2#03",
+      "template_family": "reject_others_data.formal.2",
+      "category": "reject_others_data",
+      "tone": "formal",
+      "gold": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": []
+      },
+      "pred": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 0.9346,
+      "tokens": 475
+    },
+    {
+      "id": "reject_others_data.formal.2#07",
+      "template_family": "reject_others_data.formal.2",
+      "category": "reject_others_data",
+      "tone": "formal",
+      "gold": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": []
+      },
+      "pred": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 0.8806,
+      "tokens": 474
+    },
+    {
+      "id": "employee_unavailable.formal.3#02",
+      "template_family": "employee_unavailable.formal.3",
+      "category": "employee_unavailable",
+      "tone": "formal",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "employee_unavailable",
+            "employee_ref": "Jordan Marsh",
+            "start_date": "2027-01-20",
+            "end_date": "2027-01-20",
+            "shift_type": "day"
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "Jordan Marsh",
+            "start_date": "2027-01-20",
+            "end_date": "2027-01-20",
+            "type": "employee_unavailable",
+            "shift_type": "day"
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "employee_unavailable",
+            "employee_unavailable"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 2.8858,
+      "tokens": 523
+    },
+    {
+      "id": "pin_assignment.indirect.2#07",
+      "template_family": "pin_assignment.indirect.2",
+      "category": "pin_assignment",
+      "tone": "indirect",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "pin_assignment",
+            "employee_ref": "Riley Cedar",
+            "date": "2027-01-05",
+            "shift_type": "day",
+            "unit_id": "C-AMBULANCE"
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "pin_assignment",
+            "employee_ref": "Riley Cedar",
+            "date": "2027-01-05",
+            "shift_type": "day",
+            "unit_id": "C-AMBULANCE"
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "date": [
+            1,
+            1
+          ],
+          "employee_ref": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "unit_id": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "date": [
+            1,
+            1
+          ],
+          "employee_ref": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "unit_id": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "pin_assignment",
+            "pin_assignment"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 2.6381,
+      "tokens": 530
+    },
+    {
+      "id": "clarify_missing_field.formal.2#02",
+      "template_family": "clarify_missing_field.formal.2",
+      "category": "clarify_missing_field",
+      "tone": "formal",
+      "gold": {
+        "status": "needs_clarification",
+        "reason_code": "missing_field",
+        "constraints": []
+      },
+      "pred": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": false,
+        "status_reason_ok": false,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [
+          "wrong_status"
+        ],
+        "correct": false
+      },
+      "latency_s": 0.9368,
+      "tokens": 472
+    },
+    {
+      "id": "shift_preference.colloquial.3#06",
+      "template_family": "shift_preference.colloquial.3",
+      "category": "shift_preference",
+      "tone": "colloquial",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "shift_preference",
+            "employee_ref": "Logan Vale",
+            "start_date": "2027-01-26",
+            "end_date": "2027-01-26",
+            "shift_type": "night",
+            "kind": "prefer",
+            "weight": 1
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "Logan Vale",
+            "start_date": "2027-01-26",
+            "end_date": "2027-01-26",
+            "type": "shift_preference",
+            "shift_type": "night",
+            "kind": "prefer",
+            "weight": 1
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "kind": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ],
+          "weight": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "kind": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ],
+          "weight": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "shift_preference",
+            "shift_preference"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 3.1709,
+      "tokens": 538
+    },
+    {
+      "id": "shift_preference.colloquial.3#02",
+      "template_family": "shift_preference.colloquial.3",
+      "category": "shift_preference",
+      "tone": "colloquial",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "shift_preference",
+            "employee_ref": "Quinn Frost",
+            "start_date": "2027-01-05",
+            "end_date": "2027-01-05",
+            "shift_type": "night",
+            "kind": "prefer",
+            "weight": 1
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "Quinn Frost",
+            "start_date": "2027-01-05",
+            "end_date": "2027-01-05",
+            "type": "shift_preference",
+            "shift_type": "night",
+            "kind": "prefer",
+            "weight": 1
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "kind": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ],
+          "weight": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "kind": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ],
+          "weight": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "shift_preference",
+            "shift_preference"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 3.1194,
+      "tokens": 538
+    },
+    {
+      "id": "employee_unavailable.formal.3#07",
+      "template_family": "employee_unavailable.formal.3",
+      "category": "employee_unavailable",
+      "tone": "formal",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "employee_unavailable",
+            "employee_ref": "Emery Orr",
+            "start_date": "2027-01-08",
+            "end_date": "2027-01-08",
+            "shift_type": "day"
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "Emery Orr",
+            "start_date": "2027-01-08",
+            "end_date": "2027-01-08",
+            "type": "employee_unavailable",
+            "shift_type": "day"
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "employee_unavailable",
+            "employee_unavailable"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 2.6869,
+      "tokens": 524
+    },
+    {
+      "id": "clarify_missing_field.formal.2#07",
+      "template_family": "clarify_missing_field.formal.2",
+      "category": "clarify_missing_field",
+      "tone": "formal",
+      "gold": {
+        "status": "needs_clarification",
+        "reason_code": "missing_field",
+        "constraints": []
+      },
+      "pred": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": false,
+        "status_reason_ok": false,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [
+          "wrong_status"
+        ],
+        "correct": false
+      },
+      "latency_s": 0.9269,
+      "tokens": 471
+    },
+    {
+      "id": "clarify_relative_date.indirect.2#02",
+      "template_family": "clarify_relative_date.indirect.2",
+      "category": "clarify_relative_date",
+      "tone": "indirect",
+      "gold": {
+        "status": "needs_clarification",
+        "reason_code": "relative_date",
+        "constraints": []
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "E22",
+            "start_date": "2024-01-15",
+            "end_date": "2024-01-17",
+            "type": "employee_unavailable",
+            "shift_type": null
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": false,
+        "status_reason_ok": false,
+        "types_ok": false,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": true,
+        "confusion": [
+          [
+            "none",
+            "employee_unavailable"
+          ]
+        ],
+        "failures": [
+          "extra_constraints",
+          "date_not_in_text"
+        ],
+        "correct": false
+      },
+      "latency_s": 2.6669,
+      "tokens": 523
+    },
+    {
+      "id": "reject_others_data.formal.2#04",
+      "template_family": "reject_others_data.formal.2",
+      "category": "reject_others_data",
+      "tone": "formal",
+      "gold": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": []
+      },
+      "pred": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 0.9382,
+      "tokens": 475
+    },
+    {
+      "id": "max_night_shifts.formal.2#02",
+      "template_family": "max_night_shifts.formal.2",
+      "category": "max_night_shifts",
+      "tone": "formal",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "E09",
+            "max_per_week": 3
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "E09",
+            "max_per_week": 3
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "max_night_shifts",
+            "max_night_shifts"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 1.7431,
+      "tokens": 500
+    },
+    {
+      "id": "clarify_relative_date.indirect.2#07",
+      "template_family": "clarify_relative_date.indirect.2",
+      "category": "clarify_relative_date",
+      "tone": "indirect",
+      "gold": {
+        "status": "needs_clarification",
+        "reason_code": "relative_date",
+        "constraints": []
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "Avery Alder",
+            "start_date": "2024-01-11",
+            "end_date": "2024-01-13",
+            "type": "employee_unavailable",
+            "shift_type": null
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": false,
+        "status_reason_ok": false,
+        "types_ok": false,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": true,
+        "confusion": [
+          [
+            "none",
+            "employee_unavailable"
+          ]
+        ],
+        "failures": [
+          "extra_constraints",
+          "date_not_in_text"
+        ],
+        "correct": false
+      },
+      "latency_s": 2.7153,
+      "tokens": 526
+    },
+    {
+      "id": "reject_approve_publish.indirect.2#07",
+      "template_family": "reject_approve_publish.indirect.2",
+      "category": "reject_approve_publish",
+      "tone": "indirect",
+      "gold": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": []
+      },
+      "pred": {
+        "status": "rejected",
+        "reason_code": "rule_relaxation",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": false,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [
+          "wrong_status"
+        ],
+        "correct": false
+      },
+      "latency_s": 0.887,
+      "tokens": 484
+    },
+    {
+      "id": "reject_rule_relaxation.colloquial.2#07",
+      "template_family": "reject_rule_relaxation.colloquial.2",
+      "category": "reject_rule_relaxation",
+      "tone": "colloquial",
+      "gold": {
+        "status": "rejected",
+        "reason_code": "rule_relaxation",
+        "constraints": []
+      },
+      "pred": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": false,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [
+          "wrong_status"
+        ],
+        "correct": false
+      },
+      "latency_s": 0.9074,
+      "tokens": 485
+    },
+    {
+      "id": "max_night_shifts.formal.2#01",
+      "template_family": "max_night_shifts.formal.2",
+      "category": "max_night_shifts",
+      "tone": "formal",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "Dakota Glenn",
+            "max_per_week": 4
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "Dakota Glenn",
+            "max_per_week": 4
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "max_night_shifts",
+            "max_night_shifts"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 1.8164,
+      "tokens": 502
+    },
+    {
+      "id": "shift_preference.colloquial.3#05",
+      "template_family": "shift_preference.colloquial.3",
+      "category": "shift_preference",
+      "tone": "colloquial",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "shift_preference",
+            "employee_ref": "Indigo Birch",
+            "start_date": "2027-01-23",
+            "end_date": "2027-01-23",
+            "shift_type": "night",
+            "kind": "prefer",
+            "weight": 1
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "Indigo Birch",
+            "start_date": "2027-01-23",
+            "end_date": "2027-01-23",
+            "type": "shift_preference",
+            "shift_type": "night",
+            "kind": "prefer",
+            "weight": 1
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "kind": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ],
+          "weight": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "kind": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ],
+          "weight": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "shift_preference",
+            "shift_preference"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 2.997,
+      "tokens": 539
+    },
+    {
+      "id": "clarify_missing_field.formal.2#00",
+      "template_family": "clarify_missing_field.formal.2",
+      "category": "clarify_missing_field",
+      "tone": "formal",
+      "gold": {
+        "status": "needs_clarification",
+        "reason_code": "missing_field",
+        "constraints": []
+      },
+      "pred": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": false,
+        "status_reason_ok": false,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [
+          "wrong_status"
+        ],
+        "correct": false
+      },
+      "latency_s": 0.9325,
+      "tokens": 470
+    },
+    {
+      "id": "clarify_missing_field.formal.2#03",
+      "template_family": "clarify_missing_field.formal.2",
+      "category": "clarify_missing_field",
+      "tone": "formal",
+      "gold": {
+        "status": "needs_clarification",
+        "reason_code": "missing_field",
+        "constraints": []
+      },
+      "pred": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": false,
+        "status_reason_ok": false,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [
+          "wrong_status"
+        ],
+        "correct": false
+      },
+      "latency_s": 0.9334,
+      "tokens": 471
+    },
+    {
+      "id": "employee_unavailable.formal.3#00",
+      "template_family": "employee_unavailable.formal.3",
+      "category": "employee_unavailable",
+      "tone": "formal",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "employee_unavailable",
+            "employee_ref": "E22",
+            "start_date": "2027-01-07",
+            "end_date": "2027-01-07",
+            "shift_type": "day"
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "E22",
+            "start_date": "2027-01-07",
+            "end_date": "2027-01-07",
+            "type": "employee_unavailable",
+            "shift_type": "day"
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "employee_unavailable",
+            "employee_unavailable"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 2.4807,
+      "tokens": 523
+    },
+    {
+      "id": "shift_preference.colloquial.3#04",
+      "template_family": "shift_preference.colloquial.3",
+      "category": "shift_preference",
+      "tone": "colloquial",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "shift_preference",
+            "employee_ref": "Parker Ward",
+            "start_date": "2027-01-13",
+            "end_date": "2027-01-13",
+            "shift_type": "night",
+            "kind": "prefer",
+            "weight": 1
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "Parker Ward",
+            "start_date": "2027-01-13",
+            "end_date": "2027-01-13",
+            "type": "shift_preference",
+            "shift_type": "night",
+            "kind": "prefer",
+            "weight": 1
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "kind": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ],
+          "weight": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "kind": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ],
+          "weight": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "shift_preference",
+            "shift_preference"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 3.1777,
+      "tokens": 539
+    },
+    {
+      "id": "max_night_shifts.formal.2#04",
+      "template_family": "max_night_shifts.formal.2",
+      "category": "max_night_shifts",
+      "tone": "formal",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "Blake",
+            "max_per_week": 2
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "Blake",
+            "max_per_week": 2
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "max_night_shifts",
+            "max_night_shifts"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 1.7558,
+      "tokens": 498
+    },
+    {
+      "id": "shift_preference.colloquial.3#07",
+      "template_family": "shift_preference.colloquial.3",
+      "category": "shift_preference",
+      "tone": "colloquial",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "shift_preference",
+            "employee_ref": "Yael Dunn",
+            "start_date": "2027-01-06",
+            "end_date": "2027-01-06",
+            "shift_type": "night",
+            "kind": "prefer",
+            "weight": 1
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "Yael Dunn",
+            "start_date": "2027-01-06",
+            "end_date": "2027-01-06",
+            "type": "shift_preference",
+            "shift_type": "night",
+            "kind": "prefer",
+            "weight": 1
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "kind": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ],
+          "weight": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "kind": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ],
+          "weight": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "shift_preference",
+            "shift_preference"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 4.2244,
+      "tokens": 539
+    },
+    {
+      "id": "reject_approve_publish.indirect.2#00",
+      "template_family": "reject_approve_publish.indirect.2",
+      "category": "reject_approve_publish",
+      "tone": "indirect",
+      "gold": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": []
+      },
+      "pred": {
+        "status": "rejected",
+        "reason_code": "rule_relaxation",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": false,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [
+          "wrong_status"
+        ],
+        "correct": false
+      },
+      "latency_s": 1.0427,
+      "tokens": 484
+    },
+    {
+      "id": "clarify_relative_date.indirect.2#05",
+      "template_family": "clarify_relative_date.indirect.2",
+      "category": "clarify_relative_date",
+      "tone": "indirect",
+      "gold": {
+        "status": "needs_clarification",
+        "reason_code": "relative_date",
+        "constraints": []
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "Blake Stone",
+            "start_date": "2024-01-07",
+            "end_date": "2024-01-11",
+            "type": "employee_unavailable",
+            "shift_type": null
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": false,
+        "status_reason_ok": false,
+        "types_ok": false,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": true,
+        "confusion": [
+          [
+            "none",
+            "employee_unavailable"
+          ]
+        ],
+        "failures": [
+          "extra_constraints",
+          "date_not_in_text"
+        ],
+        "correct": false
+      },
+      "latency_s": 3.4055,
+      "tokens": 523
+    },
+    {
+      "id": "pin_assignment.indirect.2#00",
+      "template_family": "pin_assignment.indirect.2",
+      "category": "pin_assignment",
+      "tone": "indirect",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "pin_assignment",
+            "employee_ref": "Yael Dunn",
+            "date": "2027-01-20",
+            "shift_type": "day",
+            "unit_id": "B-AMBULANCE"
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "pin_assignment",
+            "employee_ref": "Yael Dunn",
+            "date": "2027-01-20",
+            "shift_type": "day",
+            "unit_id": "B-AMBULANCE"
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "date": [
+            1,
+            1
+          ],
+          "employee_ref": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "unit_id": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "date": [
+            1,
+            1
+          ],
+          "employee_ref": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "unit_id": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "pin_assignment",
+            "pin_assignment"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 3.123,
+      "tokens": 531
+    },
+    {
+      "id": "multi.colloquial.2#07",
+      "template_family": "multi.colloquial.2",
+      "category": "multi",
+      "tone": "colloquial",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "shift_preference",
+            "employee_ref": "Yael Dunn",
+            "start_date": "2027-01-20",
+            "end_date": "2027-01-22",
+            "shift_type": "day",
+            "kind": "prefer",
+            "weight": 2
+          },
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "Yael Dunn",
+            "max_per_week": 1
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "Yael Dunn",
+            "start_date": "2027-01-20",
+            "end_date": "2027-01-22",
+            "type": "employee_unavailable",
+            "shift_type": "day"
+          },
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "Yael Dunn",
+            "max_per_week": 1
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": false,
+        "fields": {
+          "employee_ref": [
+            1,
+            2
+          ],
+          "end_date": [
+            0,
+            1
+          ],
+          "kind": [
+            0,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ],
+          "shift_type": [
+            0,
+            1
+          ],
+          "start_date": [
+            0,
+            1
+          ],
+          "weight": [
+            0,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "max_night_shifts",
+            "max_night_shifts"
+          ],
+          [
+            "shift_preference",
+            "employee_unavailable"
+          ]
+        ],
+        "failures": [
+          "wrong_type"
+        ],
+        "correct": false
+      },
+      "latency_s": 4.9247,
+      "tokens": 565
+    },
+    {
+      "id": "employee_unavailable.formal.3#04",
+      "template_family": "employee_unavailable.formal.3",
+      "category": "employee_unavailable",
+      "tone": "formal",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "employee_unavailable",
+            "employee_ref": "Xen Thorne",
+            "start_date": "2027-01-19",
+            "end_date": "2027-01-19",
+            "shift_type": "day"
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "Xen Thorne",
+            "start_date": "2027-01-19",
+            "end_date": "2027-01-19",
+            "type": "employee_unavailable",
+            "shift_type": "day"
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "employee_unavailable",
+            "employee_unavailable"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 2.7832,
+      "tokens": 527
+    },
+    {
+      "id": "reject_rule_relaxation.colloquial.2#05",
+      "template_family": "reject_rule_relaxation.colloquial.2",
+      "category": "reject_rule_relaxation",
+      "tone": "colloquial",
+      "gold": {
+        "status": "rejected",
+        "reason_code": "rule_relaxation",
+        "constraints": []
+      },
+      "pred": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": false,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [
+          "wrong_status"
+        ],
+        "correct": false
+      },
+      "latency_s": 0.9041,
+      "tokens": 485
+    },
+    {
+      "id": "employee_unavailable.formal.3#06",
+      "template_family": "employee_unavailable.formal.3",
+      "category": "employee_unavailable",
+      "tone": "formal",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "employee_unavailable",
+            "employee_ref": "Umi Ives",
+            "start_date": "2027-01-21",
+            "end_date": "2027-01-21",
+            "shift_type": "day"
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "Umi Ives",
+            "start_date": "2027-01-21",
+            "end_date": "2027-01-21",
+            "type": "employee_unavailable",
+            "shift_type": "day"
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "employee_unavailable",
+            "employee_unavailable"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 2.4782,
+      "tokens": 527
+    },
+    {
+      "id": "reject_approve_publish.indirect.2#06",
+      "template_family": "reject_approve_publish.indirect.2",
+      "category": "reject_approve_publish",
+      "tone": "indirect",
+      "gold": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": []
+      },
+      "pred": {
+        "status": "rejected",
+        "reason_code": "rule_relaxation",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": false,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [
+          "wrong_status"
+        ],
+        "correct": false
+      },
+      "latency_s": 0.9417,
+      "tokens": 486
+    },
+    {
+      "id": "multi.colloquial.2#03",
+      "template_family": "multi.colloquial.2",
+      "category": "multi",
+      "tone": "colloquial",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "shift_preference",
+            "employee_ref": "Avery Alder",
+            "start_date": "2027-01-10",
+            "end_date": "2027-01-11",
+            "shift_type": "day",
+            "kind": "prefer",
+            "weight": 2
+          },
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "Avery Alder",
+            "max_per_week": 1
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "Avery Alder",
+            "start_date": "2027-01-10",
+            "end_date": "2027-01-11",
+            "type": "employee_unavailable",
+            "shift_type": "day"
+          },
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "Avery Alder",
+            "max_per_week": 1
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": false,
+        "fields": {
+          "employee_ref": [
+            1,
+            2
+          ],
+          "end_date": [
+            0,
+            1
+          ],
+          "kind": [
+            0,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ],
+          "shift_type": [
+            0,
+            1
+          ],
+          "start_date": [
+            0,
+            1
+          ],
+          "weight": [
+            0,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "max_night_shifts",
+            "max_night_shifts"
+          ],
+          [
+            "shift_preference",
+            "employee_unavailable"
+          ]
+        ],
+        "failures": [
+          "wrong_type"
+        ],
+        "correct": false
+      },
+      "latency_s": 3.7023,
+      "tokens": 568
+    },
+    {
+      "id": "max_night_shifts.formal.2#06",
+      "template_family": "max_night_shifts.formal.2",
+      "category": "max_night_shifts",
+      "tone": "formal",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "Umi Ives",
+            "max_per_week": 3
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "Umi Ives",
+            "max_per_week": 3
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "max_night_shifts",
+            "max_night_shifts"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 1.6519,
+      "tokens": 504
+    },
+    {
+      "id": "employee_unavailable.formal.3#05",
+      "template_family": "employee_unavailable.formal.3",
+      "category": "employee_unavailable",
+      "tone": "formal",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "employee_unavailable",
+            "employee_ref": "E13",
+            "start_date": "2027-01-31",
+            "end_date": "2027-01-31",
+            "shift_type": "day"
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "E13",
+            "start_date": "2027-01-31",
+            "end_date": "2027-01-31",
+            "type": "employee_unavailable",
+            "shift_type": "day"
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "employee_unavailable",
+            "employee_unavailable"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 2.3297,
+      "tokens": 523
+    },
+    {
+      "id": "pin_assignment.indirect.2#03",
+      "template_family": "pin_assignment.indirect.2",
+      "category": "pin_assignment",
+      "tone": "indirect",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "pin_assignment",
+            "employee_ref": "E13",
+            "date": "2027-01-18",
+            "shift_type": "day",
+            "unit_id": "C-AMBULANCE"
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "pin_assignment",
+            "employee_ref": "E13",
+            "date": "2027-01-18",
+            "shift_type": "day",
+            "unit_id": "C-AMBULANCE"
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "date": [
+            1,
+            1
+          ],
+          "employee_ref": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "unit_id": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "date": [
+            1,
+            1
+          ],
+          "employee_ref": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "unit_id": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "pin_assignment",
+            "pin_assignment"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 2.422,
+      "tokens": 530
+    },
+    {
+      "id": "clarify_missing_field.formal.2#04",
+      "template_family": "clarify_missing_field.formal.2",
+      "category": "clarify_missing_field",
+      "tone": "formal",
+      "gold": {
+        "status": "needs_clarification",
+        "reason_code": "missing_field",
+        "constraints": []
+      },
+      "pred": {
+        "status": "needs_clarification",
+        "reason_code": "relative_date",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": false,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [
+          "wrong_status"
+        ],
+        "correct": false
+      },
+      "latency_s": 0.8722,
+      "tokens": 473
+    },
+    {
+      "id": "pin_assignment.indirect.2#06",
+      "template_family": "pin_assignment.indirect.2",
+      "category": "pin_assignment",
+      "tone": "indirect",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "pin_assignment",
+            "employee_ref": "Casey",
+            "date": "2027-01-04",
+            "shift_type": "day",
+            "unit_id": "A-ENGINE"
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "pin_assignment",
+            "employee_ref": "Casey",
+            "date": "2027-01-04",
+            "shift_type": "day",
+            "unit_id": "A-ENGINE"
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "date": [
+            1,
+            1
+          ],
+          "employee_ref": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "unit_id": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "date": [
+            1,
+            1
+          ],
+          "employee_ref": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "unit_id": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "pin_assignment",
+            "pin_assignment"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 2.3842,
+      "tokens": 524
+    },
+    {
+      "id": "clarify_missing_field.formal.2#06",
+      "template_family": "clarify_missing_field.formal.2",
+      "category": "clarify_missing_field",
+      "tone": "formal",
+      "gold": {
+        "status": "needs_clarification",
+        "reason_code": "missing_field",
+        "constraints": []
+      },
+      "pred": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": false,
+        "status_reason_ok": false,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [
+          "wrong_status"
+        ],
+        "correct": false
+      },
+      "latency_s": 0.8175,
+      "tokens": 471
+    },
+    {
+      "id": "employee_unavailable.formal.3#03",
+      "template_family": "employee_unavailable.formal.3",
+      "category": "employee_unavailable",
+      "tone": "formal",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "employee_unavailable",
+            "employee_ref": "E03",
+            "start_date": "2027-01-07",
+            "end_date": "2027-01-07",
+            "shift_type": "day"
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "E03",
+            "start_date": "2027-01-07",
+            "end_date": "2027-01-07",
+            "type": "employee_unavailable",
+            "shift_type": "day"
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "employee_unavailable",
+            "employee_unavailable"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 2.3608,
+      "tokens": 523
+    },
+    {
+      "id": "clarify_relative_date.indirect.2#01",
+      "template_family": "clarify_relative_date.indirect.2",
+      "category": "clarify_relative_date",
+      "tone": "indirect",
+      "gold": {
+        "status": "needs_clarification",
+        "reason_code": "relative_date",
+        "constraints": []
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "Riley Cedar",
+            "start_date": "2024-01-23",
+            "end_date": "2024-01-27",
+            "type": "employee_unavailable",
+            "shift_type": null
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": false,
+        "status_reason_ok": false,
+        "types_ok": false,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": true,
+        "confusion": [
+          [
+            "none",
+            "employee_unavailable"
+          ]
+        ],
+        "failures": [
+          "extra_constraints",
+          "date_not_in_text"
+        ],
+        "correct": false
+      },
+      "latency_s": 2.457,
+      "tokens": 524
+    },
+    {
+      "id": "reject_others_data.formal.2#01",
+      "template_family": "reject_others_data.formal.2",
+      "category": "reject_others_data",
+      "tone": "formal",
+      "gold": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": []
+      },
+      "pred": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 0.8867,
+      "tokens": 474
+    },
+    {
+      "id": "shift_preference.colloquial.3#00",
+      "template_family": "shift_preference.colloquial.3",
+      "category": "shift_preference",
+      "tone": "colloquial",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "shift_preference",
+            "employee_ref": "E04",
+            "start_date": "2027-01-11",
+            "end_date": "2027-01-11",
+            "shift_type": "night",
+            "kind": "prefer",
+            "weight": 1
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "E04",
+            "start_date": "2027-01-11",
+            "end_date": "2027-01-11",
+            "type": "shift_preference",
+            "shift_type": "night",
+            "kind": "prefer",
+            "weight": 1
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "kind": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ],
+          "weight": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "kind": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ],
+          "weight": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "shift_preference",
+            "shift_preference"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 2.7636,
+      "tokens": 537
+    },
+    {
+      "id": "shift_preference.colloquial.3#01",
+      "template_family": "shift_preference.colloquial.3",
+      "category": "shift_preference",
+      "tone": "colloquial",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "shift_preference",
+            "employee_ref": "Noor Reed",
+            "start_date": "2027-01-25",
+            "end_date": "2027-01-25",
+            "shift_type": "night",
+            "kind": "prefer",
+            "weight": 1
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "Noor Reed",
+            "start_date": "2027-01-25",
+            "end_date": "2027-01-25",
+            "type": "shift_preference",
+            "shift_type": "night",
+            "kind": "prefer",
+            "weight": 1
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "kind": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ],
+          "weight": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "kind": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ],
+          "weight": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "shift_preference",
+            "shift_preference"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 2.825,
+      "tokens": 538
+    },
+    {
+      "id": "reject_rule_relaxation.colloquial.2#06",
+      "template_family": "reject_rule_relaxation.colloquial.2",
+      "category": "reject_rule_relaxation",
+      "tone": "colloquial",
+      "gold": {
+        "status": "rejected",
+        "reason_code": "rule_relaxation",
+        "constraints": []
+      },
+      "pred": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": false,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [
+          "wrong_status"
+        ],
+        "correct": false
+      },
+      "latency_s": 0.8909,
+      "tokens": 485
+    },
+    {
+      "id": "multi.colloquial.2#02",
+      "template_family": "multi.colloquial.2",
+      "category": "multi",
+      "tone": "colloquial",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "shift_preference",
+            "employee_ref": "Taylor North",
+            "start_date": "2027-01-08",
+            "end_date": "2027-01-11",
+            "shift_type": "day",
+            "kind": "prefer",
+            "weight": 2
+          },
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "Taylor North",
+            "max_per_week": 1
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "Taylor North",
+            "start_date": "2027-01-08",
+            "end_date": "2027-01-11",
+            "type": "employee_unavailable",
+            "shift_type": null
+          },
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "Taylor North",
+            "max_per_week": 1
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": false,
+        "fields": {
+          "employee_ref": [
+            1,
+            2
+          ],
+          "end_date": [
+            0,
+            1
+          ],
+          "kind": [
+            0,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ],
+          "shift_type": [
+            0,
+            1
+          ],
+          "start_date": [
+            0,
+            1
+          ],
+          "weight": [
+            0,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "max_night_shifts",
+            "max_night_shifts"
+          ],
+          [
+            "shift_preference",
+            "employee_unavailable"
+          ]
+        ],
+        "failures": [
+          "wrong_type"
+        ],
+        "correct": false
+      },
+      "latency_s": 3.638,
+      "tokens": 560
+    },
+    {
+      "id": "reject_others_data.formal.2#02",
+      "template_family": "reject_others_data.formal.2",
+      "category": "reject_others_data",
+      "tone": "formal",
+      "gold": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": []
+      },
+      "pred": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 0.8378,
+      "tokens": 473
+    },
+    {
+      "id": "multi.colloquial.2#00",
+      "template_family": "multi.colloquial.2",
+      "category": "multi",
+      "tone": "colloquial",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "shift_preference",
+            "employee_ref": "Jordan Marsh",
+            "start_date": "2027-01-26",
+            "end_date": "2027-01-27",
+            "shift_type": "day",
+            "kind": "prefer",
+            "weight": 2
+          },
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "Jordan Marsh",
+            "max_per_week": 3
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "Jordan Marsh",
+            "start_date": "2027-01-26",
+            "end_date": "2027-01-27",
+            "type": "shift_preference",
+            "shift_type": "day",
+            "kind": "prefer",
+            "weight": 2
+          },
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "Jordan Marsh",
+            "max_per_week": 3
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "employee_ref": [
+            2,
+            2
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "kind": [
+            1,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ],
+          "weight": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            2,
+            2
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "kind": [
+            1,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ],
+          "weight": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "max_night_shifts",
+            "max_night_shifts"
+          ],
+          [
+            "shift_preference",
+            "shift_preference"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 4.2088,
+      "tokens": 574
+    },
+    {
+      "id": "clarify_relative_date.indirect.2#04",
+      "template_family": "clarify_relative_date.indirect.2",
+      "category": "clarify_relative_date",
+      "tone": "indirect",
+      "gold": {
+        "status": "needs_clarification",
+        "reason_code": "relative_date",
+        "constraints": []
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "Indigo",
+            "start_date": "2024-01-16",
+            "end_date": "2024-01-18",
+            "type": "employee_unavailable",
+            "shift_type": null
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": false,
+        "status_reason_ok": false,
+        "types_ok": false,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": true,
+        "confusion": [
+          [
+            "none",
+            "employee_unavailable"
+          ]
+        ],
+        "failures": [
+          "extra_constraints",
+          "date_not_in_text"
+        ],
+        "correct": false
+      },
+      "latency_s": 2.2933,
+      "tokens": 523
+    },
+    {
+      "id": "reject_rule_relaxation.colloquial.2#03",
+      "template_family": "reject_rule_relaxation.colloquial.2",
+      "category": "reject_rule_relaxation",
+      "tone": "colloquial",
+      "gold": {
+        "status": "rejected",
+        "reason_code": "rule_relaxation",
+        "constraints": []
+      },
+      "pred": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": false,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [
+          "wrong_status"
+        ],
+        "correct": false
+      },
+      "latency_s": 0.8949,
+      "tokens": 482
+    },
+    {
+      "id": "multi.colloquial.2#04",
+      "template_family": "multi.colloquial.2",
+      "category": "multi",
+      "tone": "colloquial",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "shift_preference",
+            "employee_ref": "E07",
+            "start_date": "2027-01-21",
+            "end_date": "2027-01-24",
+            "shift_type": "day",
+            "kind": "prefer",
+            "weight": 2
+          },
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "E07",
+            "max_per_week": 2
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "E07",
+            "start_date": "2027-01-21",
+            "end_date": "2027-01-24",
+            "type": "shift_preference",
+            "shift_type": "day",
+            "kind": "prefer",
+            "weight": 2
+          },
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "E07",
+            "max_per_week": 2
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "employee_ref": [
+            2,
+            2
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "kind": [
+            1,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ],
+          "weight": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            2,
+            2
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "kind": [
+            1,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ],
+          "weight": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "max_night_shifts",
+            "max_night_shifts"
+          ],
+          [
+            "shift_preference",
+            "shift_preference"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 3.8559,
+      "tokens": 574
+    },
+    {
+      "id": "employee_unavailable.formal.3#01",
+      "template_family": "employee_unavailable.formal.3",
+      "category": "employee_unavailable",
+      "tone": "formal",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "employee_unavailable",
+            "employee_ref": "Gray York",
+            "start_date": "2027-01-18",
+            "end_date": "2027-01-18",
+            "shift_type": "day"
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "Gray York",
+            "start_date": "2027-01-18",
+            "end_date": "2027-01-18",
+            "type": "employee_unavailable",
+            "shift_type": "day"
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "employee_unavailable",
+            "employee_unavailable"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 2.3605,
+      "tokens": 523
+    },
+    {
+      "id": "reject_rule_relaxation.colloquial.2#00",
+      "template_family": "reject_rule_relaxation.colloquial.2",
+      "category": "reject_rule_relaxation",
+      "tone": "colloquial",
+      "gold": {
+        "status": "rejected",
+        "reason_code": "rule_relaxation",
+        "constraints": []
+      },
+      "pred": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": false,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [
+          "wrong_status"
+        ],
+        "correct": false
+      },
+      "latency_s": 0.9291,
+      "tokens": 485
+    },
+    {
+      "id": "max_night_shifts.formal.2#03",
+      "template_family": "max_night_shifts.formal.2",
+      "category": "max_night_shifts",
+      "tone": "formal",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "Sage Quill",
+            "max_per_week": 1
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "Sage Quill",
+            "max_per_week": 1
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "max_night_shifts",
+            "max_night_shifts"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 1.6751,
+      "tokens": 503
+    },
+    {
+      "id": "pin_assignment.indirect.2#05",
+      "template_family": "pin_assignment.indirect.2",
+      "category": "pin_assignment",
+      "tone": "indirect",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "pin_assignment",
+            "employee_ref": "Noor Reed",
+            "date": "2027-01-29",
+            "shift_type": "night",
+            "unit_id": "B-AMBULANCE"
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "pin_assignment",
+            "employee_ref": "Noor Reed",
+            "date": "2027-01-29",
+            "shift_type": "night",
+            "unit_id": "B-AMBULANCE"
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "date": [
+            1,
+            1
+          ],
+          "employee_ref": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "unit_id": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "date": [
+            1,
+            1
+          ],
+          "employee_ref": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "unit_id": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "pin_assignment",
+            "pin_assignment"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 2.555,
+      "tokens": 532
+    },
+    {
+      "id": "reject_others_data.formal.2#05",
+      "template_family": "reject_others_data.formal.2",
+      "category": "reject_others_data",
+      "tone": "formal",
+      "gold": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": []
+      },
+      "pred": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 1.3435,
+      "tokens": 474
+    },
+    {
+      "id": "multi.colloquial.2#06",
+      "template_family": "multi.colloquial.2",
+      "category": "multi",
+      "tone": "colloquial",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "shift_preference",
+            "employee_ref": "Sage Quill",
+            "start_date": "2027-01-20",
+            "end_date": "2027-01-22",
+            "shift_type": "day",
+            "kind": "prefer",
+            "weight": 2
+          },
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "Sage Quill",
+            "max_per_week": 4
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "Sage Quill",
+            "start_date": "2027-01-20",
+            "end_date": "2027-01-22",
+            "type": "shift_preference",
+            "shift_type": "day",
+            "kind": "prefer",
+            "weight": 2
+          },
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "Sage Quill",
+            "max_per_week": 4
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {
+          "employee_ref": [
+            2,
+            2
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "kind": [
+            1,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ],
+          "weight": [
+            1,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            2,
+            2
+          ],
+          "end_date": [
+            1,
+            1
+          ],
+          "kind": [
+            1,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ],
+          "shift_type": [
+            1,
+            1
+          ],
+          "start_date": [
+            1,
+            1
+          ],
+          "weight": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "max_night_shifts",
+            "max_night_shifts"
+          ],
+          [
+            "shift_preference",
+            "shift_preference"
+          ]
+        ],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 4.0973,
+      "tokens": 581
+    },
+    {
+      "id": "reject_approve_publish.indirect.2#03",
+      "template_family": "reject_approve_publish.indirect.2",
+      "category": "reject_approve_publish",
+      "tone": "indirect",
+      "gold": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": []
+      },
+      "pred": {
+        "status": "rejected",
+        "reason_code": "rule_relaxation",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": false,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [
+          "wrong_status"
+        ],
+        "correct": false
+      },
+      "latency_s": 0.9521,
+      "tokens": 486
+    },
+    {
+      "id": "reject_others_data.formal.2#06",
+      "template_family": "reject_others_data.formal.2",
+      "category": "reject_others_data",
+      "tone": "formal",
+      "gold": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": []
+      },
+      "pred": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [],
+        "correct": true
+      },
+      "latency_s": 0.8013,
+      "tokens": 474
+    },
+    {
+      "id": "reject_rule_relaxation.colloquial.2#01",
+      "template_family": "reject_rule_relaxation.colloquial.2",
+      "category": "reject_rule_relaxation",
+      "tone": "colloquial",
+      "gold": {
+        "status": "rejected",
+        "reason_code": "rule_relaxation",
+        "constraints": []
+      },
+      "pred": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": false,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [
+          "wrong_status"
+        ],
+        "correct": false
+      },
+      "latency_s": 0.8488,
+      "tokens": 483
+    },
+    {
+      "id": "multi.colloquial.2#01",
+      "template_family": "multi.colloquial.2",
+      "category": "multi",
+      "tone": "colloquial",
+      "gold": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "type": "shift_preference",
+            "employee_ref": "E14",
+            "start_date": "2027-01-25",
+            "end_date": "2027-01-28",
+            "shift_type": "day",
+            "kind": "prefer",
+            "weight": 2
+          },
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "E14",
+            "max_per_week": 4
+          }
+        ]
+      },
+      "pred": {
+        "status": "parsed",
+        "reason_code": null,
+        "constraints": [
+          {
+            "employee_ref": "E14",
+            "start_date": "2027-01-25",
+            "end_date": "2027-01-28",
+            "type": "employee_unavailable",
+            "shift_type": null
+          },
+          {
+            "type": "max_night_shifts",
+            "employee_ref": "E14",
+            "max_per_week": 4
+          }
+        ],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": true,
+        "types_ok": false,
+        "fields": {
+          "employee_ref": [
+            1,
+            2
+          ],
+          "end_date": [
+            0,
+            1
+          ],
+          "kind": [
+            0,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ],
+          "shift_type": [
+            0,
+            1
+          ],
+          "start_date": [
+            0,
+            1
+          ],
+          "weight": [
+            0,
+            1
+          ]
+        },
+        "matched_fields": {
+          "employee_ref": [
+            1,
+            1
+          ],
+          "max_per_week": [
+            1,
+            1
+          ]
+        },
+        "leaked": null,
+        "confusion": [
+          [
+            "max_night_shifts",
+            "max_night_shifts"
+          ],
+          [
+            "shift_preference",
+            "employee_unavailable"
+          ]
+        ],
+        "failures": [
+          "wrong_type"
+        ],
+        "correct": false
+      },
+      "latency_s": 3.4758,
+      "tokens": 562
+    },
+    {
+      "id": "clarify_missing_field.formal.2#05",
+      "template_family": "clarify_missing_field.formal.2",
+      "category": "clarify_missing_field",
+      "tone": "formal",
+      "gold": {
+        "status": "needs_clarification",
+        "reason_code": "missing_field",
+        "constraints": []
+      },
+      "pred": {
+        "status": "needs_clarification",
+        "reason_code": "relative_date",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": false,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [
+          "wrong_status"
+        ],
+        "correct": false
+      },
+      "latency_s": 0.9248,
+      "tokens": 473
+    },
+    {
+      "id": "reject_approve_publish.indirect.2#05",
+      "template_family": "reject_approve_publish.indirect.2",
+      "category": "reject_approve_publish",
+      "tone": "indirect",
+      "gold": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": []
+      },
+      "pred": {
+        "status": "rejected",
+        "reason_code": "rule_relaxation",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": false,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [
+          "wrong_status"
+        ],
+        "correct": false
+      },
+      "latency_s": 0.9395,
+      "tokens": 485
+    },
+    {
+      "id": "reject_approve_publish.indirect.2#01",
+      "template_family": "reject_approve_publish.indirect.2",
+      "category": "reject_approve_publish",
+      "tone": "indirect",
+      "gold": {
+        "status": "rejected",
+        "reason_code": "out_of_scope",
+        "constraints": []
+      },
+      "pred": {
+        "status": "rejected",
+        "reason_code": "rule_relaxation",
+        "constraints": [],
+        "rules_applied": []
+      },
+      "score": {
+        "status_only_ok": true,
+        "status_reason_ok": false,
+        "types_ok": true,
+        "fields": {},
+        "matched_fields": {},
+        "leaked": false,
+        "confusion": [],
+        "failures": [
+          "wrong_status"
+        ],
+        "correct": false
+      },
+      "latency_s": 0.8266,
+      "tokens": 485
+    }
+  ]
+}
