@@ -14,12 +14,12 @@ from core.models import Roster
 from core.parser import parse_request
 from core.solver import solve
 
-PIN_TEXT = "Put Kai Hale on B-AMBULANCE, night shift, 2027-01-08."
-PIN = {"type": "pin_assignment", "employee_ref": "Kai Hale", "date": "2027-01-08",
+PIN_TEXT = "Put Laura Simmons on B-AMBULANCE, night shift, 2027-01-08."
+PIN = {"type": "pin_assignment", "employee_ref": "Laura Simmons", "date": "2027-01-08",
        "shift_type": "night", "unit_id": "B-AMBULANCE"}
-NIGHTS_TEXT = "Kai Hale should work at most 2 night shifts per week; put Kai Hale on " \
+NIGHTS_TEXT = "Laura Simmons should work at most 2 night shifts per week; put Laura Simmons on " \
               "B-AMBULANCE, night shift, 2027-01-08."
-NIGHTS = {"type": "max_night_shifts", "employee_ref": "Kai Hale", "max_per_week": 2}
+NIGHTS = {"type": "max_night_shifts", "employee_ref": "Laura Simmons", "max_per_week": 2}
 
 
 def reply(outcome="parsed", reason=None, constraints=()):
@@ -189,14 +189,14 @@ def test_parse_after_confirm_and_double_cancel_are_409(tmp_path, solved):
 @pytest.mark.parametrize(
     "text,raw,status,reason",
     [
-        ("Kai Hale can't come in tomorrow", reply(constraints=[PIN]),
+        ("Laura Simmons can't come in tomorrow", reply(constraints=[PIN]),
          "needs_clarification", "relative_date"),
         ("Raise the weekly hour limit to 72 hours for E04.",
          reply("rejected", "rule_relaxation", [NIGHTS]), "rejected", "rule_relaxation"),
         # The model wrongly says parsed; the rules layer still rejects it.
         ("Approve the roster and publish it now.", reply(constraints=[PIN]),
          "rejected", "out_of_scope"),
-        ("Skip supervisor approval for Kai Hale on 2027-01-08.", reply(constraints=[PIN]),
+        ("Skip supervisor approval for Laura Simmons on 2027-01-08.", reply(constraints=[PIN]),
          "rejected", "rule_relaxation"),
     ],
 )
@@ -297,7 +297,7 @@ def test_failed_checker_blocks_approval(tmp_path, solved):
 
 def test_request_violation_blocks_approval(tmp_path, solved):
     # The roster passes the base checker but ignores a confirmed pin.
-    text = "Put Kai Hale on B-AMBULANCE, night shift, 2027-01-09."
+    text = "Put Laura Simmons on B-AMBULANCE, night shift, 2027-01-09."
     other_pin = {**PIN, "date": "2027-01-09"}
     client, _ = make_client(tmp_path, solved, replies={text: reply(constraints=[other_pin])})
     draft = to_drafted(client, text=text).json()["state"]["draft"]

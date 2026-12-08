@@ -1,0 +1,30 @@
+{
+ "note": "Display names for the demo roster, by employee id. Cosmetic only: core.datagen and the eval data keep their generated names. Every first name and every last name is unique.",
+ "names": {
+  "E01": "Daniel Brooks",
+  "E02": "Sarah Mitchell",
+  "E03": "Kevin Patel",
+  "E04": "Laura Simmons",
+  "E05": "Brian Foster",
+  "E06": "Emily Turner",
+  "E07": "Steven Hughes",
+  "E08": "Rachel Webb",
+  "E09": "Anthony Ramirez",
+  "E10": "Megan Price",
+  "E11": "Gregory Walsh",
+  "E12": "Nicole Fisher",
+  "E13": "Andrew Lawson",
+  "E14": "Hannah Lambert",
+  "E15": "Thomas Griffin",
+  "E16": "Julia Barnes",
+  "E17": "Patrick Dalton",
+  "E18": "Olivia Jenkins",
+  "E19": "Victor Nguyen",
+  "E20": "Diana Howard",
+  "E21": "Samuel Ortiz",
+  "E22": "Karen Holt",
+  "E23": "Edward Collins",
+  "E24": "Monica Douglas",
+  "E25": "Raymond Kim"
+ }
+}

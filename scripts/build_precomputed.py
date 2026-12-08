@@ -3,10 +3,10 @@
     .venv/bin/python scripts/build_precomputed.py            # needs local Ollama
 
 Sentences: the demo presets and live-demo sentences (with backups), the example
-links on the web page, the warm-up sentence, and every dev-split sentence. The
+links on the web page and the warm-up sentence. The
 stored value is the exact ParseResult the live demo would return (json format
 mode, rules on), so precomputed mode behaves like live mode on these sentences.
-Synthetic data only. Reads eval/data/dev.jsonl; writes nothing else.
+Synthetic data only. Writes nothing else.
 """
 
 from __future__ import annotations
@@ -24,7 +24,6 @@ sys.path.insert(0, str(ROOT))
 
 from app.main import PRECOMPUTED_PATH, WARMUP_SENTENCE, local_parser, model_name  # noqa: E402
 from app.people import load_demo_scenario  # noqa: E402
-from eval.dataset import load_split  # noqa: E402
 
 
 def sentences() -> list[str]:
@@ -34,7 +33,6 @@ def sentences() -> list[str]:
     found += [s for item in demo["live"] for s in (item["sentence"], item["backup"])]
     found += [html.unescape(m) for m in re.findall(r'data-ex="([^"]+)"', page)]
     found.append(WARMUP_SENTENCE)
-    found += [row["text"] for row in load_split("dev")]
     return list(dict.fromkeys(found))  # de-duplicate, keep order
 
 
@@ -62,8 +60,8 @@ def main(argv: list[str] | None = None) -> int:
             "format_mode": "json",
             "rules": "on",
             "created": dt.datetime.now().isoformat(timespec="seconds"),
-            "note": "Real fire-parser-v1 output on synthetic sentences (demo presets, page "
-                    "examples, warm-up, dev split). Invalid outputs are stored as "
+            "note": "Real fire-parser-v1 output on synthetic sentences (demo presets, live "
+                    "sentences, page examples, warm-up). Invalid outputs are stored as "
                     "rejected/invalid_model_output, which the API turns into 502 as in live mode.",
             "invalid_model_output": failures,
         },

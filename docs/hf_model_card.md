@@ -64,14 +64,14 @@ are allowed, and none of them can relax a rule:
 | `pin_assignment` | Put a person on a given unit, date and shift |
 | `max_night_shifts` | Cap a person's night shifts per week |
 
-Example input: `Kai Hale is unavailable from 2027-01-20 to 2027-01-22.`
+Example input: `Laura Simmons is unavailable from 2027-01-20 to 2027-01-22.`
 
 ```json
 {
   "status": "parsed",
   "reason_code": null,
   "constraints": [
-    {"type": "employee_unavailable", "employee_ref": "Kai Hale",
+    {"type": "employee_unavailable", "employee_ref": "Laura Simmons",
      "start_date": "2027-01-20", "end_date": "2027-01-22", "shift_type": null}
   ]
 }

@@ -3,7 +3,7 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from app.main import create_app
+from app.main import create_app, load_roster_names
 from app.people import load_demo_scenario
 from core.datagen import generate
 from core.llm import MockBackend
@@ -50,7 +50,8 @@ def test_staff_list_is_the_synthetic_25_with_fields(client):
     assert body["period"] == {"start": "2027-01-04", "end": "2027-01-31"}
     assert all(set(e) >= {"id", "name", "home_station", "certs", "status"} for e in body["employees"])
     assert all(e["status"] == "none" for e in body["employees"])
-    assert {e.name for e in generate(0).employees} == {e["name"] for e in body["employees"]}
+    assert {e.id for e in generate(0).employees} == {e["id"] for e in body["employees"]}
+    assert {e["id"]: e["name"] for e in body["employees"]} == load_roster_names()
 
 
 def test_load_demo_shows_presets_and_live_slots(client):
