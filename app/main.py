@@ -57,12 +57,13 @@ STATIC = Path(__file__).resolve().parent / "static"
 DEFAULT_DATA_DIR = ROOT / "data" / "demo"
 DEFAULT_MODEL = "fire-parser-v1"
 DEFAULT_BASE_URL = "http://localhost:11434/v1"
-WARMUP_SENTENCE = "Kai Hale is unavailable from 2027-01-08 to 2027-01-09."
+WARMUP_SENTENCE = "Laura Simmons is unavailable from 2027-01-08 to 2027-01-09."
 # The only hosts a model may ever run on. ALLOWED_MODEL_HOSTS picks from these.
 PERMITTED_MODEL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "ollama"})
 DEFAULT_ALLOWED_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 PARSER_MODES = ("live", "precomputed")
 PRECOMPUTED_PATH = Path(__file__).resolve().parent / "precomputed_parses.json"
+ROSTER_NAMES_PATH = Path(__file__).resolve().parent / "roster_names.json"
 PRECOMPUTED_MISS = "Precomputed mode: this sentence has no stored parse. Use PARSER_MODE=live."
 _CONSTRAINTS = TypeAdapter(list[ConstraintSpec])
 
@@ -194,12 +195,38 @@ class Store:
         tmp.replace(self.path)
 
 
+def load_roster_names(path: Path = ROSTER_NAMES_PATH) -> dict[str, str]:
+    """Demo display names by employee id; every first and last name must be unique."""
+    names = json.loads(path.read_text(encoding="utf-8"))["names"]
+    for part in (0, -1):
+        words = [name.split()[part].lower() for name in names.values()]
+        if len(set(words)) != len(words):
+            raise DemoConfigError(f"{path.name}: first and last names must be unique")
+    return names
+
+
+def apply_roster_names(scenario: Scenario, names: dict[str, str]) -> Scenario:
+    """Replace display names by id. Ids, stations, certs and leave are unchanged."""
+    ids = {e.id for e in scenario.employees}
+    if ids != set(names):
+        raise DemoConfigError(f"{ROSTER_NAMES_PATH.name} must name exactly the employees "
+                              f"{sorted(ids)}")
+    employees = [e.model_copy(update={"name": names[e.id]}) for e in scenario.employees]
+    return scenario.model_copy(update={"employees": employees})
+
+
 def load_scenario(data_dir: Path) -> Scenario:
-    """The synthetic scenario, kept as a local JSON file."""
+    """The synthetic scenario (core.datagen seed 0) with the demo display names,
+    kept as a local JSON file. Names are applied by id on every load, so a file
+    written before a rename is renamed too."""
     path = data_dir / "scenario.json"
-    if not path.exists():
-        path.write_text(generate(0).model_dump_json(indent=1), encoding="utf-8")
-    return Scenario.model_validate_json(path.read_text(encoding="utf-8"))
+    if path.exists():
+        scenario = Scenario.model_validate_json(path.read_text(encoding="utf-8"))
+    else:
+        scenario = generate(0)
+    scenario = apply_roster_names(scenario, load_roster_names())
+    path.write_text(scenario.model_dump_json(indent=1), encoding="utf-8")
+    return scenario
 
 
 # --- Response helpers -------------------------------------------------------------

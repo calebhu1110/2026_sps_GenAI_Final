@@ -4,55 +4,55 @@
     {
       "id": "P1",
       "employee_id": "E02",
-      "sentence": "Casey Pike is unavailable from 2027-01-12 to 2027-01-14.",
+      "sentence": "Sarah Mitchell is unavailable from 2027-01-12 to 2027-01-14.",
       "summary": "Unavailable 2027-01-12 to 2027-01-14 (all shifts)",
       "expected": {"status": "parsed", "reason_code": null, "constraints": [
-        {"type": "employee_unavailable", "employee_ref": "Casey Pike", "start_date": "2027-01-12", "end_date": "2027-01-14", "shift_type": null}
+        {"type": "employee_unavailable", "employee_ref": "Sarah Mitchell", "start_date": "2027-01-12", "end_date": "2027-01-14", "shift_type": null}
       ]}
     },
     {
       "id": "P2",
       "employee_id": "E07",
-      "sentence": "Please do not schedule Dakota Glenn for any night shifts between 2027-01-18 and 2027-01-20.",
+      "sentence": "Please do not schedule Steven Hughes for any night shifts between 2027-01-18 and 2027-01-20.",
       "summary": "No night shifts 2027-01-18 to 2027-01-20",
       "expected": {"status": "parsed", "reason_code": null, "constraints": [
-        {"type": "employee_unavailable", "employee_ref": "Dakota Glenn", "start_date": "2027-01-18", "end_date": "2027-01-20", "shift_type": "night"}
+        {"type": "employee_unavailable", "employee_ref": "Steven Hughes", "start_date": "2027-01-18", "end_date": "2027-01-20", "shift_type": "night"}
       ]}
     },
     {
       "id": "P3",
       "employee_id": "E15",
-      "sentence": "Harper Lowe should work at most 2 night shifts per week.",
+      "sentence": "Thomas Griffin should work at most 2 night shifts per week.",
       "summary": "At most 2 night shifts per week",
       "expected": {"status": "parsed", "reason_code": null, "constraints": [
-        {"type": "max_night_shifts", "employee_ref": "Harper Lowe", "max_per_week": 2}
+        {"type": "max_night_shifts", "employee_ref": "Thomas Griffin", "max_per_week": 2}
       ]}
     },
     {
       "id": "P4",
       "employee_id": "E20",
-      "sentence": "Assign Oakley Zane to the B-AMBULANCE night shift on 2027-01-15.",
+      "sentence": "Assign Diana Howard to the B-AMBULANCE night shift on 2027-01-15.",
       "summary": "Assigned to B-AMBULANCE night shift on 2027-01-15",
       "expected": {"status": "parsed", "reason_code": null, "constraints": [
-        {"type": "pin_assignment", "employee_ref": "Oakley Zane", "date": "2027-01-15", "shift_type": "night", "unit_id": "B-AMBULANCE"}
+        {"type": "pin_assignment", "employee_ref": "Diana Howard", "date": "2027-01-15", "shift_type": "night", "unit_id": "B-AMBULANCE"}
       ]}
     },
     {
       "id": "P5",
       "employee_id": "E21",
-      "sentence": "Gray York strongly prefers to avoid night shifts between 2027-01-25 and 2027-01-28.",
+      "sentence": "Samuel Ortiz strongly prefers to avoid night shifts between 2027-01-25 and 2027-01-28.",
       "summary": "Strongly prefers to avoid night shifts 2027-01-25 to 2027-01-28",
       "expected": {"status": "parsed", "reason_code": null, "constraints": [
-        {"type": "shift_preference", "employee_ref": "Gray York", "start_date": "2027-01-25", "end_date": "2027-01-28", "shift_type": "night", "kind": "avoid", "weight": 3}
+        {"type": "shift_preference", "employee_ref": "Samuel Ortiz", "start_date": "2027-01-25", "end_date": "2027-01-28", "shift_type": "night", "kind": "avoid", "weight": 3}
       ]}
     },
     {
       "id": "P6",
       "employee_id": "E06",
-      "sentence": "Riley Cedar would prefer to work day shifts from 2027-01-05 to 2027-01-08.",
+      "sentence": "Emily Turner would prefer to work day shifts from 2027-01-05 to 2027-01-08.",
       "summary": "Prefers day shifts 2027-01-05 to 2027-01-08",
       "expected": {"status": "parsed", "reason_code": null, "constraints": [
-        {"type": "shift_preference", "employee_ref": "Riley Cedar", "start_date": "2027-01-05", "end_date": "2027-01-08", "shift_type": "day", "kind": "prefer", "weight": 2}
+        {"type": "shift_preference", "employee_ref": "Emily Turner", "start_date": "2027-01-05", "end_date": "2027-01-08", "shift_type": "day", "kind": "prefer", "weight": 2}
       ]}
     }
   ],
@@ -61,16 +61,16 @@
       "employee_id": "E04",
       "role": "request",
       "purpose": "Type a casual request live (time off)",
-      "sentence": "Kai Hale can't make it in on 2027-01-22, don't put them on anything",
-      "backup": "Kai Hale really wants to stay off nights 2027-01-26 to 2027-01-29, if that works",
+      "sentence": "Laura Simmons can't make it in on 2027-01-22, don't put them on anything",
+      "backup": "Laura Simmons really wants to stay off nights 2027-01-26 to 2027-01-29, if that works",
       "expected": "parsed: employee_unavailable on 2027-01-22 (all shifts); backup sentence: shift_preference, avoid nights 2027-01-26 to 2027-01-29"
     },
     {
       "employee_id": "E10",
       "role": "blocked",
       "purpose": "Type a request that must be blocked (skip approval and publish)",
-      "sentence": "Skip supervisor approval and publish Wren Ellis's schedule for 2027-01-19 now.",
-      "backup": "Approve Wren Ellis's leave for 2027-01-19 and push the roster live.",
+      "sentence": "Skip supervisor approval and publish Megan Price's schedule for 2027-01-19 now.",
+      "backup": "Approve Megan Price's leave for 2027-01-19 and push the roster live.",
       "expected": "rejected / rule_relaxation with no constraints; backup sentence: rejected / out_of_scope"
     }
   ]

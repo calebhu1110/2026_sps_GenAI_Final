@@ -6,7 +6,7 @@
 Docker Engine on Linux). Works on amd64 and arm64. No Python, Node or GPU needed.
 
 **Option A: precomputed mode (no model, fastest).** The parser serves stored outputs of the
-fine-tuned model for the demo sentences and the dev-set sentences; the solver, checker, state
+fine-tuned model for the demo sentences; the solver, checker, state
 machine and audit log all run for real.
 
 ```sh
@@ -48,7 +48,7 @@ curl -s -X POST localhost:8000/api/demo/load -H 'content-type: application/json'
 # 3. Parse a sentence, confirm the first constraint, build a draft (the draft response
 #    includes the checker result: draft.ok, draft.violations, draft.request_violations)
 curl -s -X POST localhost:8000/api/parse -H 'content-type: application/json' \
-  -d '{"text": "Assign Oakley Zane to the B-AMBULANCE night shift on 2027-01-15."}'
+  -d '{"text": "Assign Diana Howard to the B-AMBULANCE night shift on 2027-01-15."}'
 curl -s -X POST localhost:8000/api/confirm -H 'content-type: application/json' -d '{"selected": [0]}'
 curl -s -X POST localhost:8000/api/draft -H 'content-type: application/json' -d '{}'
 
@@ -89,9 +89,11 @@ In precomputed mode, a sentence without a stored parse returns HTTP 422:
 * Building a draft roster takes about 10–15 s (CP-SAT, `DEMO_SOLVE_SECONDS`, default 10).
   It can take much longer on a busy machine; lower it with
   `DEMO_SOLVE_SECONDS=5 docker compose ...`.
-* Precomputed mode only parses stored sentences (demo presets, the page examples and the
-  80 dev-set sentences); anything else needs live mode.
+* Precomputed mode only parses stored sentences (demo presets, the live-demo sentences
+  and their backups, and the page examples); anything else needs live mode.
 * Single-user demo with one shared session and no authentication. All data is synthetic.
+* The demo shows everyday display names (`app/roster_names.json`, by employee id). The
+  generator, the training data and the eval sets use the original generated names.
 
 ### Model card
 
