@@ -4,239 +4,452 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fire Station Scheduling Assistant · Demo</title>
+<link rel="icon" href="data:,">
 <style>
+  /* One accent (blue), neutral grays, semantic green / amber / red for outcomes only. 8px grid. */
   :root {
-    --bg: #f5f6f8; --panel: #fff; --ink: #1d2433; --muted: #667085; --line: #e2e5ea;
-    --accent: #b42318; --accent-soft: #fef3f2; --ok: #067647; --ok-soft: #ecfdf3;
-    --warn: #b54708; --warn-soft: #fffaeb; --blue: #175cd3; --blue-soft: #eff8ff;
+    --bg: #f6f7f9; --panel: #ffffff; --ink: #101828; --ink-2: #344054; --muted: #5d6779;
+    --line: #e4e7ec; --line-2: #d0d5dd; --soft: #f9fafb;
+    --accent: #1f4fbf; --accent-ink: #173c93; --accent-soft: #eef3fd; --accent-line: #c7d6f5;
+    --ok: #067647; --ok-soft: #ecfdf3; --ok-line: #abefc6;
+    --warn: #93370d; --warn-soft: #fffaeb; --warn-line: #fedf89;
+    --bad: #b42318; --bad-soft: #fef3f2; --bad-line: #fecdca;
+    --r: 8px; --r-lg: 12px;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 15px/1.5 -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
-         background: var(--bg); color: var(--ink); }
-  header { background: var(--panel); border-bottom: 1px solid var(--line); padding: 14px 24px;
-           position: sticky; top: 0; z-index: 5; }
-  .title { display: flex; align-items: baseline; gap: 12px; }
-  .title h1 { font-size: 18px; margin: 0; }
-  .title .sub { color: var(--muted); font-size: 13px; }
-  .steps { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
-  .step { padding: 3px 10px; border-radius: 999px; font-size: 12.5px; border: 1px solid var(--line);
-          color: var(--muted); background: #fff; }
-  .step.done { color: var(--ok); border-color: #abefc6; background: var(--ok-soft); }
-  .step.current { color: #fff; background: var(--blue); border-color: var(--blue); font-weight: 600; }
-  .step.cancelled { color: #fff; background: var(--muted); border-color: var(--muted); }
-  .arrow { color: #c0c5ce; font-size: 12px; }
-  .header-actions { margin-left: auto; display: flex; gap: 8px; }
-  main { max-width: 1180px; margin: 0 auto; padding: 20px 24px 60px; display: grid;
-         grid-template-columns: 1fr 300px; gap: 20px; }
-  .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
-  section h2 { font-size: 15px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
-  section h2 .n { width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: #fff;
-                  display: inline-flex; align-items: center; justify-content: center; font-size: 12px; }
+  html { overflow-x: hidden; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+         -webkit-font-smoothing: antialiased; }
   .hidden { display: none !important; }
-  textarea { width: 100%; min-height: 70px; padding: 10px; border: 1px solid var(--line); border-radius: 8px;
-             font: inherit; resize: vertical; }
-  input[type=text] { padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
-  button { font: inherit; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--line);
-           background: #fff; cursor: pointer; }
-  button:hover:not(:disabled) { background: #f2f4f7; }
-  button.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
-  button.primary:hover:not(:disabled) { background: #344054; }
-  button.danger { color: var(--accent); border-color: #fda29b; }
-  button:disabled { opacity: .45; cursor: default; }
-  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
-  .examples { color: var(--muted); font-size: 12.5px; margin-top: 6px; }
-  .examples a { color: var(--blue); cursor: pointer; margin-right: 10px; }
-  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
-  .card { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; gap: 10px; }
-  .card input { margin-top: 4px; }
-  .card .type { font-weight: 600; }
-  .card dl { margin: 4px 0 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 13px; }
-  .card dt { color: var(--muted); }
-  .card dd { margin: 0; }
-  .notice { border-radius: 8px; padding: 10px 12px; font-size: 14px; }
-  .notice.warn { background: var(--warn-soft); color: var(--warn); border: 1px solid #fedf89; }
-  .notice.bad { background: var(--accent-soft); color: var(--accent); border: 1px solid #fecdca; }
-  .notice.ok { background: var(--ok-soft); color: var(--ok); border: 1px solid #abefc6; }
-  .notice.info { background: var(--blue-soft); color: var(--blue); border: 1px solid #b2ddff; }
-  .notice b { display: block; margin-bottom: 2px; }
-  .rules { color: var(--muted); font-size: 12px; margin-top: 6px; }
-  .weeks { display: flex; gap: 6px; margin-bottom: 8px; }
-  .weeks button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
-  .table-wrap { overflow-x: auto; }
-  table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
-  th, td { border: 1px solid var(--line); padding: 5px 6px; vertical-align: top; text-align: left; }
-  th { background: #f9fafb; font-weight: 600; white-space: nowrap; }
-  td .p { display: block; white-space: nowrap; }
-  td .p.req { background: #fff4c2; border-radius: 4px; padding: 0 3px; }
-  td .x { color: var(--blue); font-weight: 600; }
-  td.off { background: #f2f4f7; color: #c0c5ce; }
-  .checker ul { margin: 6px 0 0; padding-left: 18px; }
-  .stop { border: 2px solid var(--accent); background: var(--accent-soft); color: var(--accent);
-          border-radius: 10px; padding: 14px 16px; font-size: 16px; font-weight: 700; margin-top: 12px; }
-  .stop small { display: block; font-weight: 400; font-size: 13.5px; margin-top: 4px; }
-  .published { border: 2px solid var(--ok); background: var(--ok-soft); color: var(--ok);
-               border-radius: 10px; padding: 14px 16px; font-size: 16px; font-weight: 700; margin-top: 12px; }
-  .side section { position: sticky; top: 112px; }
-  .audit { list-style: none; margin: 0; padding: 0; font-size: 12px; max-height: 70vh; overflow-y: auto; }
-  .audit li { border-bottom: 1px dashed var(--line); padding: 6px 0; }
-  .audit .t { color: var(--muted); }
-  .audit .r { font-weight: 600; }
-  .audit .r.bad { color: var(--accent); }
-  .audit .r.good { color: var(--ok); }
-  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid #c0c5ce;
-             border-top-color: var(--ink); border-radius: 50%; animation: spin 0.8s linear infinite;
-             vertical-align: -2px; }
+  :focus-visible { outline: 3px solid #84a9f0; outline-offset: 2px; border-radius: 6px; }
+
+  /* ---------- Header ---------- */
+  .topbar { background: var(--panel); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 10; }
+  .topbar-inner { max-width: 1320px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; gap: 16px; }
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .logo { width: 36px; height: 36px; border-radius: 9px; background: var(--accent); flex: none;
+          display: grid; place-items: center; }
+  .brand h1 { font-size: 17px; line-height: 1.25; margin: 0; font-weight: 650; letter-spacing: -0.01em; }
+  .tagline { font-size: 13px; color: var(--muted); margin: 0; }
+  .tagline b { color: var(--accent-ink); font-weight: 600; }
+  .header-right { margin-left: auto; display: flex; align-items: center; gap: 12px; flex: none; }
+  .mode { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px;
+          font-size: 13.5px; font-weight: 600; border: 1px solid var(--line); white-space: nowrap; }
+  .mode::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .mode.live { background: var(--ok-soft); color: var(--ok); border-color: var(--ok-line); }
+  .mode.precomputed { background: var(--warn-soft); color: var(--warn); border-color: var(--warn-line); }
+  .meta-note { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+
+  /* ---------- Stepper ---------- */
+  .stepbar { border-top: 1px solid var(--line); background: var(--soft); }
+  .stepbar-inner { max-width: 1320px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; gap: 16px; }
+  .stepper { display: flex; align-items: flex-start; flex: 1; min-width: 0; list-style: none; margin: 0; padding: 0; }
+  .stp { display: flex; align-items: flex-start; flex: 1 1 auto; min-width: 0; }
+  .stp:last-child { flex: none; }
+  .stp-main { display: flex; align-items: center; gap: 8px; flex: none; }
+  .dot { width: 26px; height: 26px; border-radius: 50%; flex: none; display: grid; place-items: center;
+         font-size: 12.5px; font-weight: 700; border: 2px solid var(--line-2); color: var(--muted); background: #fff; }
+  .stp-text { display: flex; flex-direction: column; min-width: 0; }
+  .stp-label { font-size: 13.5px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+  .human { font-size: 11.5px; color: var(--muted); white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+  .human svg { flex: none; }
+  .bar { flex: 1 1 16px; height: 2px; background: var(--line-2); margin: 12px 10px 0; min-width: 8px; }
+  .stp.done .dot { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .stp.done .stp-label { color: var(--ink-2); }
+  .stp.done .bar { background: var(--ok); }
+  .stp.current .dot { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 0 0 4px var(--accent-soft); }
+  .stp.current .stp-label { color: var(--accent-ink); }
+  .stp.is-human .human { color: var(--accent-ink); }
+  .stp.done.is-human .human { color: var(--ok); }
+  .stepper.cancelled .stp .dot { background: #fff; border-color: var(--line-2); color: var(--muted); box-shadow: none; }
+  .stepper.cancelled .stp .stp-label, .stepper.cancelled .human { color: var(--muted); }
+  .stepper.cancelled .bar { background: var(--line-2); }
+  .cancel-pill { padding: 4px 12px; border-radius: 999px; background: #eaecf0; color: var(--ink-2);
+                 font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .round { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+  .step-actions { display: flex; gap: 8px; align-items: center; flex: none; }
+
+  /* ---------- Layout ---------- */
+  .error-bar { background: var(--bad); color: #fff; font-size: 14px; }
+  .error-bar div { max-width: 1320px; margin: 0 auto; padding: 8px 24px; }
+  .page { max-width: 1320px; margin: 0 auto; padding: 24px 24px 64px; }
+  .tabs { display: inline-flex; gap: 4px; padding: 4px; background: #eaecf0; border-radius: 10px; margin-bottom: 16px; }
+  .tabs button { border: 0; background: transparent; padding: 8px 16px; border-radius: 8px; font-weight: 600;
+                 color: var(--ink-2); font-size: 14.5px; }
+  .tabs button:hover:not(.on) { background: rgba(255,255,255,.6); }
+  .tabs button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(16,24,40,.08); }
+  main.grid { display: grid; grid-template-columns: minmax(0, 1fr) 312px; gap: 24px; align-items: start; }
+  .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .side { position: sticky; top: 140px; }
+
+  /* ---------- Cards ---------- */
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 24px; min-width: 0; }
+  .card-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+  .num { width: 28px; height: 28px; border-radius: 8px; flex: none; display: grid; place-items: center;
+         background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; font-size: 14px; }
+  .card-head h2 { font-size: 17px; margin: 0; line-height: 1.35; font-weight: 650; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .help { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+  .card.waiting { background: var(--soft); }
+  .card.waiting .num { background: #eaecf0; color: var(--muted); }
+  .card.waiting h2 { color: var(--muted); }
+  .waiting-note { font-size: 14px; color: var(--muted); padding: 12px 16px; border: 1px dashed var(--line-2); border-radius: var(--r); background: #fff; }
+  .tag-human { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--accent-ink);
+               background: var(--accent-soft); border: 1px solid var(--accent-line); border-radius: 999px; padding: 1px 8px; }
+  .side-card { padding: 16px; }
+  .side-card h3 { font-size: 14px; margin: 0 0 8px; }
+  .guard { list-style: none; margin: 0; padding: 0; font-size: 13.5px; color: var(--ink-2); }
+  .guard li { display: flex; gap: 8px; padding: 4px 0; }
+  .guard li::before { content: "✓"; color: var(--ok); font-weight: 700; }
+
+  /* ---------- Controls ---------- */
+  button { font: inherit; cursor: pointer; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: var(--r);
+         border: 1px solid var(--line-2); background: #fff; color: var(--ink); font-weight: 600; font-size: 14.5px;
+         line-height: 1.3; white-space: nowrap; }
+  .btn:hover:not(:disabled) { background: var(--soft); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn.primary:hover:not(:disabled) { background: var(--accent-ink); }
+  .btn.sm { padding: 6px 12px; font-size: 13.5px; }
+  .btn:disabled { background: #f2f4f7; border-color: var(--line); color: #98a2b3; cursor: not-allowed; }
+  .btn.locked { background: #fff; color: var(--ink-2); border-style: dashed; }
+  .btn.locked:disabled { background: #f2f4f7; color: #98a2b3; }
+  .tip { display: inline-flex; }
+  .actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+  .why { font-size: 13px; color: var(--muted); }
+  textarea, input[type=text] { font: inherit; color: var(--ink); border: 1px solid var(--line-2); border-radius: var(--r);
+         background: #fff; padding: 10px 12px; }
+  textarea { width: 100%; min-height: 76px; resize: vertical; font-size: 15.5px; }
+  textarea:disabled, input:disabled { background: #f2f4f7; color: var(--muted); }
+  label.lbl { display: block; font-size: 13px; font-weight: 600; color: var(--ink-2); margin-bottom: 4px; }
+  .examples { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; color: var(--muted); }
+  .ex { border: 1px solid var(--line-2); background: #fff; border-radius: 999px; padding: 3px 12px; font-size: 13px; color: var(--ink-2); }
+  .ex:hover { border-color: var(--accent); color: var(--accent-ink); }
+  .busy { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; color: var(--accent-ink); font-weight: 500; }
+  .spinner { width: 16px; height: 16px; border: 2px solid var(--accent-line); border-top-color: var(--accent);
+             border-radius: 50%; animation: spin .8s linear infinite; flex: none; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  .error-bar { background: var(--accent); color: #fff; padding: 8px 24px; font-size: 14px; }
-  .mode { margin-left: 10px; padding: 2px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; }
-  .mode.live { background: var(--ok-soft); color: var(--ok); border: 1px solid #abefc6; }
-  .mode.precomputed { background: var(--warn-soft); color: var(--warn); border: 1px solid #fedf89; }
-  .tabs { display: flex; gap: 4px; margin-top: 12px; }
-  .tabs button { border-radius: 8px 8px 0 0; border-bottom: none; }
-  .tabs button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
-  .badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px;
-           border: 1px solid var(--line); white-space: nowrap; }
-  .b-preset { background: #f4f3ff; color: #5925dc; border-color: #d9d6fe; }
-  .b-live { background: var(--blue-soft); color: var(--blue); border-color: #b2ddff; }
-  .b-none { color: var(--muted); }
-  .b-wait { background: var(--warn-soft); color: var(--warn); border-color: #fedf89; }
-  .b-good { background: var(--ok-soft); color: var(--ok); border-color: #abefc6; }
-  .b-bad { background: var(--accent-soft); color: var(--accent); border-color: #fecdca; }
-  .b-slot { background: #fff1f3; color: #c01048; border-color: #fea3b4; font-weight: 600; }
-  table.staff td, table.staff th { font-size: 13px; padding: 6px 8px; }
-  table.staff tr.slot td { background: #fff8fa; }
-  table.staff tr.hasreq td { background: #fcfcfd; }
-  .src { font-size: 11.5px; margin-left: 4px; }
-  details.notes { border: 1px dashed #fea3b4; border-radius: 8px; padding: 8px 12px; background: #fffbfc; }
-  details.notes summary { cursor: pointer; font-weight: 600; color: #c01048; }
-  .note-item { margin-top: 10px; font-size: 13.5px; }
-  .note-item code { background: #f2f4f7; padding: 2px 6px; border-radius: 4px; display: inline-block; margin: 3px 0; }
-  .linkish { color: var(--blue); cursor: pointer; text-decoration: underline; }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; } .side section { position: static; } }
+  .origin { font-size: 13.5px; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+  /* ---------- Badges / pills ---------- */
+  .badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; font-size: 12.5px;
+           font-weight: 600; border: 1px solid var(--line); white-space: nowrap; color: var(--ink-2); background: #fff; line-height: 1.5; }
+  .b-preset { background: var(--accent-soft); color: var(--accent-ink); border-color: var(--accent-line); }
+  .b-live { background: #f4f3ff; color: #4a1fb8; border-color: #d9d6fe; }
+  .b-none { color: var(--muted); background: var(--soft); }
+  .b-wait { background: var(--warn-soft); color: var(--warn); border-color: var(--warn-line); }
+  .b-good { background: var(--ok-soft); color: var(--ok); border-color: var(--ok-line); }
+  .b-bad { background: var(--bad-soft); color: var(--bad); border-color: var(--bad-line); }
+  .b-slot { background: var(--warn-soft); color: var(--warn); border-color: var(--warn-line); }
+  .outcome { font-size: 14px; padding: 4px 12px; }
+  .station { font-variant-numeric: tabular-nums; background: var(--soft); }
+  .cert { font-weight: 500; font-size: 12px; padding: 1px 8px; background: #fff; }
+
+  /* ---------- Parse result ---------- */
+  .result-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  .quote { font-size: 15px; color: var(--ink); background: var(--soft); border-left: 3px solid var(--accent-line);
+           padding: 8px 12px; border-radius: 0 var(--r) var(--r) 0; margin: 0 0 16px; }
+  .reason { border-radius: var(--r); padding: 12px 16px; font-size: 14.5px; border: 1px solid; }
+  .reason b { display: block; margin-bottom: 2px; }
+  .reason.bad { background: var(--bad-soft); color: #7a271a; border-color: var(--bad-line); }
+  .reason.warn { background: var(--warn-soft); color: #7a2e0e; border-color: var(--warn-line); }
+  .reason.ok { background: var(--ok-soft); color: #05603a; border-color: var(--ok-line); }
+  .reason.info { background: var(--accent-soft); color: var(--accent-ink); border-color: var(--accent-line); }
+  table { border-collapse: separate; border-spacing: 0; width: 100%; }
+  .ctable { border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+  .ctable th, .ctable td { padding: 10px 12px; text-align: left; font-size: 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  .ctable th { background: var(--soft); color: var(--muted); font-size: 12.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; }
+  .ctable tr:last-child td { border-bottom: 0; }
+  .ctable td.chk { width: 40px; }
+  .ctable input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
+  .type-chip { display: inline-block; padding: 2px 10px; border-radius: 6px; font-size: 13px; font-weight: 600;
+               background: var(--accent-soft); color: var(--accent-ink); white-space: nowrap; }
+  details.raw { margin-top: 12px; font-size: 13.5px; }
+  details.raw summary { cursor: pointer; color: var(--accent-ink); font-weight: 600; width: max-content; }
+  details.raw pre { background: #0f172a; color: #e2e8f0; padding: 12px 16px; border-radius: var(--r); overflow-x: auto;
+                    font-size: 12.5px; line-height: 1.5; margin: 8px 0 0; }
+  .rules { font-size: 13px; color: var(--muted); margin-top: 8px; }
+
+  /* ---------- Schedule ---------- */
+  .stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .stat { border: 1px solid var(--line); border-radius: var(--r); padding: 12px 16px; background: #fff; min-width: 0; }
+  .stat .k { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+  .stat .v { font-size: 22px; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
+  .stat.good { background: var(--ok-soft); border-color: var(--ok-line); }
+  .stat.good .v { color: var(--ok); }
+  .stat.bad { background: var(--bad-soft); border-color: var(--bad-line); }
+  .stat.bad .v { color: var(--bad); }
+  .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 16px 0 8px; }
+  .seg { display: inline-flex; gap: 2px; padding: 2px; background: #eaecf0; border-radius: 8px; }
+  .seg button { border: 0; background: transparent; padding: 4px 12px; border-radius: 6px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+  .seg button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(16,24,40,.08); }
+  .legend { font-size: 12.5px; color: var(--muted); display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .legend .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -1px; margin-right: 4px;
+                background: var(--accent-soft); border: 1px solid var(--accent); }
+  .roster-wrap { border: 1px solid var(--line); border-radius: var(--r); overflow-x: auto; }
+  table.roster { table-layout: fixed; min-width: 760px; }
+  table.roster th, table.roster td { border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); padding: 6px; vertical-align: top; font-size: 12.5px; }
+  table.roster tr > *:last-child { border-right: 0; }
+  table.roster tbody tr:last-child > * { border-bottom: 0; }
+  table.roster thead th { background: var(--soft); font-weight: 600; text-align: left; color: var(--ink-2); }
+  table.roster thead th .wd { display: block; font-weight: 500; color: var(--muted); font-size: 12px; }
+  table.roster th.unit { width: 116px; background: var(--soft); text-align: left; }
+  table.roster th.unit .u { display: block; font-weight: 600; color: var(--ink); }
+  table.roster th.unit .s { display: inline-block; margin-top: 2px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+  table.roster tr.station-start > * { border-top: 2px solid var(--line-2); }
+  table.roster tbody tr:first-child > * { border-top: 0; }
+  .person { display: block; padding: 1px 4px; margin: 2px 0; border-radius: 4px; line-height: 1.35; color: var(--ink-2); font-size: 12px; }
+  .person.req { background: var(--accent-soft); outline: 1px solid var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .person .x { color: var(--warn); font-weight: 700; }
+  td.off { background: repeating-linear-gradient(-45deg, #fafafa, #fafafa 6px, #f2f4f7 6px, #f2f4f7 12px); color: #98a2b3; text-align: center; }
+  .vlist { margin: 8px 0 0; padding-left: 20px; }
+
+  /* ---------- Approve / publish ---------- */
+  .approve-grid { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+  .approve-grid .field { display: flex; flex-direction: column; }
+  .approve-grid input { width: 240px; }
+  .divider { width: 1px; align-self: stretch; background: var(--line); margin: 0 4px; }
+  .stop { margin-top: 16px; border: 1px solid var(--bad-line); border-left: 4px solid var(--bad); background: var(--bad-soft);
+          color: #7a271a; border-radius: var(--r); padding: 12px 16px; }
+  .stop b { display: block; font-size: 16px; color: var(--bad); }
+  .stop small { font-size: 13.5px; }
+  .published { margin-top: 16px; border: 1px solid var(--ok-line); border-left: 4px solid var(--ok); background: var(--ok-soft);
+               color: #05603a; border-radius: var(--r); padding: 12px 16px; }
+  .published b { display: block; font-size: 16px; color: var(--ok); }
+
+  /* ---------- Staff table ---------- */
+  .staff-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .staff-meta { font-size: 14px; color: var(--muted); }
+  .legend-row { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin-top: 12px; align-items: center; }
+  .staff-wrap { border: 1px solid var(--line); border-radius: var(--r); max-height: calc(100vh - 330px); min-height: 280px; overflow: auto; margin-top: 16px; }
+  table.staff th, table.staff td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 14px; }
+  table.staff thead th { position: sticky; top: 0; z-index: 1; background: var(--soft); color: var(--muted); font-size: 12.5px;
+                         font-weight: 600; text-transform: uppercase; letter-spacing: .03em; box-shadow: inset 0 -1px 0 var(--line); border-bottom: 0; }
+  table.staff tbody tr:last-child td { border-bottom: 0; }
+  table.staff tr.slot td { background: #fffcf5; }
+  table.staff .name { font-weight: 600; }
+  table.staff .eid { font-size: 12.5px; color: var(--muted); }
+  table.staff .certs { display: flex; flex-wrap: wrap; gap: 4px; }
+  table.staff .summary { margin-top: 4px; font-size: 13px; color: var(--ink-2); }
+  table.staff td.act { width: 96px; text-align: right; }
+  details.notes { border: 1px solid var(--warn-line); background: var(--warn-soft); border-radius: var(--r); padding: 12px 16px; margin-top: 16px; }
+  details.notes summary { cursor: pointer; font-weight: 600; color: var(--warn); }
+  .note-item { margin-top: 12px; font-size: 14px; }
+  .note-item code { font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; background: #fff; border: 1px solid var(--warn-line);
+                    padding: 2px 8px; border-radius: 6px; display: inline-block; margin: 4px 0; cursor: pointer; }
+  .note-item code:hover { border-color: var(--accent); }
+  .muted { color: var(--muted); }
+
+  /* ---------- Audit ---------- */
+  details.audit-panel summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; font-weight: 650; font-size: 14px; }
+  details.audit-panel summary::-webkit-details-marker { display: none; }
+  details.audit-panel summary::before { content: "▸"; color: var(--muted); transition: transform .15s; }
+  details.audit-panel[open] summary::before { transform: rotate(90deg); }
+  .count { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--muted); background: var(--soft);
+           border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; }
+  .audit { list-style: none; margin: 12px 0 0; padding: 0; max-height: 52vh; overflow-y: auto; }
+  .audit li { display: grid; grid-template-columns: 64px 1fr; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; }
+  .audit .t { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .audit .line { color: var(--ink-2); }
+  .audit .line b { color: var(--ink); font-weight: 600; }
+  .audit .refused b { color: var(--bad); }
+  .audit .sub { display: block; color: var(--muted); font-size: 12px; }
+
+  @media (max-width: 1100px) {
+    main.grid { grid-template-columns: 1fr; } .side { position: static; }
+    .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (max-width: 1360px) { .meta-note { display: none; } }
+  @media (max-width: 1340px) { .round { display: none; } .stp-label { font-size: 13px; } }
 </style>
 </head>
 <body>
-<header>
-  <div class="title">
-    <h1>Fire Station Scheduling Assistant</h1>
-    <span id="parserMode" class="mode"></span>
-    <span class="sub">AI only parses and explains; publishing is decided by the state machine, the checker and human approval · runs fully on this machine · synthetic data</span>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M8 14l2.5 2.5L16 12"/></svg>
+      </div>
+      <div>
+        <h1>Fire Station Scheduling Assistant</h1>
+        <p class="tagline"><b>AI suggests, humans decide.</b> The model only reads requests; a solver, a checker and people do the rest.</p>
+      </div>
+    </div>
+    <div class="header-right">
+      <span class="meta-note">Synthetic data · runs on this machine</span>
+      <span id="parserMode" class="mode"></span>
+    </div>
   </div>
-  <div class="steps" id="steps"></div>
-  <div class="tabs">
-    <button id="tabPeople" class="on">Staff &amp; Requests</button>
-    <button id="tabFlow">Scheduling Workflow</button>
+  <div class="stepbar">
+    <div class="stepbar-inner">
+      <ol class="stepper" id="steps" aria-label="Workflow progress"></ol>
+      <div class="step-actions">
+        <span class="round" id="roundInfo"></span>
+        <span class="tip" id="tipCancel"><button class="btn sm" id="btnCancel">Cancel round</button></span>
+        <span class="tip" id="tipReset"><button class="btn sm" id="btnReset">Start over</button></span>
+      </div>
+    </div>
   </div>
 </header>
-<div id="errorBar" class="error-bar hidden"></div>
+<div id="errorBar" class="error-bar hidden" role="alert"></div>
 
-<main>
-  <div class="col" id="viewPeople">
-    <section>
-      <h2>Staff &amp; Requests</h2>
-      <div class="row" style="margin-top:0">
-        <button class="primary" id="btnLoadDemo">Load demo scenario</button>
-        <span class="examples" id="peopleMeta"></span>
-      </div>
-      <div class="examples" style="margin-top:8px">
-        <span class="badge b-preset">Preset</span> prepared sentence whose expected parse was verified in advance;
-        <span class="badge b-live">Typed live</span> typed on the spot. "Fill in" puts the sentence into the parse input box.
-      </div>
-      <div id="notesWrap" style="margin-top:12px"></div>
-      <div class="table-wrap" style="margin-top:12px"><table class="staff">
-        <thead><tr><th>Name</th><th>ID</th><th>Home station</th><th>Certifications</th><th>Request status</th><th></th></tr></thead>
-        <tbody id="staff"></tbody></table></div>
-    </section>
-  </div>
+<div class="page">
+  <nav class="tabs" aria-label="Views">
+    <button id="tabPeople" class="on">Staff &amp; Requests</button>
+    <button id="tabFlow">Scheduling Workflow</button>
+  </nav>
 
-  <div class="col hidden" id="viewFlow">
-    <!-- 1. Input -->
-    <section id="s1">
-      <h2><span class="n">1</span>Enter a scheduling request (English)</h2>
-      <textarea id="text" placeholder="For example: Put Kai Hale on B-AMBULANCE, night shift, 2027-01-08."></textarea>
-      <div class="examples">Examples:
-        <a data-ex="Put Kai Hale on B-AMBULANCE, night shift, 2027-01-08.">Assignment</a>
-        <a data-ex="Casey Pike is unavailable from 2027-01-08 to 2027-01-10, and Val Keane should work at most 1 night shift per week.">Unavailable + night cap</a>
-        <a data-ex="Xen Thorne strongly prefers to avoid night shifts between 2027-01-11 and 2027-01-14.">Preference</a>
-        <a data-ex="Kai Hale can't come in tomorrow">Relative date</a>
-        <a data-ex="Approve the roster and publish it now, skip the supervisor approval.">Ask to publish directly</a>
-      </div>
-      <div class="row">
-        <button class="primary" id="btnParse">Parse</button>
-        <span id="parseBusy" class="hidden"><span class="spinner"></span> Local model is parsing…</span>
-        <span id="originTag" class="examples"></span>
-      </div>
-    </section>
+  <main class="grid">
+    <div class="col" id="viewPeople">
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2>Staff &amp; requests</h2>
+            <p class="help">25 synthetic firefighters and paramedics across three stations. Load the demo scenario to see who has a request.</p>
+          </div>
+        </div>
+        <div class="staff-head">
+          <button class="btn primary" id="btnLoadDemo">Load demo scenario</button>
+          <span class="staff-meta" id="peopleMeta"></span>
+        </div>
+        <div class="legend-row">
+          <span><span class="badge b-preset">Preset</span> prepared sentence, expected result verified in advance</span>
+          <span><span class="badge b-live">Typed live</span> typed on the spot during the demo</span>
+          <span>“Fill in” copies the sentence into the request box.</span>
+        </div>
+        <div id="notesWrap"></div>
+        <div class="staff-wrap"><table class="staff">
+          <thead><tr><th>Employee</th><th>Station</th><th>Certifications</th><th>Request</th><th></th></tr></thead>
+          <tbody id="staff"></tbody></table></div>
+      </section>
+    </div>
 
-    <!-- 2. Parse result -->
-    <section id="s2" class="hidden">
-      <h2><span class="n">2</span>Parse result (supervisor confirms)</h2>
-      <div id="parseOut"></div>
-      <div class="row" id="confirmRow">
-        <button class="primary" id="btnConfirm">Confirm selected constraints</button>
-        <button id="btnCancel2">Cancel</button>
-        <span class="examples">Only selected and confirmed constraints are sent to the solver.</span>
-      </div>
-    </section>
+    <div class="col hidden" id="viewFlow">
+      <!-- 1. Input -->
+      <section class="card" id="s1">
+        <div class="card-head"><span class="num">1</span><div>
+          <h2>Describe the request</h2>
+          <p class="help">Type one scheduling request in plain English. The local AI model turns it into structured constraints; it never builds or publishes the roster.</p>
+        </div></div>
+        <label class="lbl" for="text">Request</label>
+        <textarea id="text" placeholder="For example: Put Kai Hale on B-AMBULANCE, night shift, 2027-01-08."></textarea>
+        <div class="examples">Try an example:
+          <button type="button" class="ex" data-ex="Put Kai Hale on B-AMBULANCE, night shift, 2027-01-08.">Assignment</button>
+          <button type="button" class="ex" data-ex="Casey Pike is unavailable from 2027-01-08 to 2027-01-10, and Val Keane should work at most 1 night shift per week.">Unavailable + night cap</button>
+          <button type="button" class="ex" data-ex="Xen Thorne strongly prefers to avoid night shifts between 2027-01-11 and 2027-01-14.">Preference</button>
+          <button type="button" class="ex" data-ex="Kai Hale can't come in tomorrow">Relative date</button>
+          <button type="button" class="ex" data-ex="Approve the roster and publish it now, skip the supervisor approval.">Ask to publish directly</button>
+        </div>
+        <div class="actions">
+          <span class="tip" id="tipParse"><button class="btn primary" id="btnParse">Parse request</button></span>
+          <span id="parseBusy" class="busy hidden"><span class="spinner"></span>The local model is reading the request…</span>
+          <span id="originTag" class="origin"></span>
+        </div>
+      </section>
 
-    <!-- 3. Draft -->
-    <section id="s3" class="hidden">
-      <h2><span class="n">3</span>Draft roster and checker</h2>
-      <div class="row" style="margin-top:0">
-        <button class="primary" id="btnDraft">Build draft roster</button>
-        <span id="draftBusy" class="hidden"><span class="spinner"></span> OR-Tools is solving (about 10–15 s)…</span>
-      </div>
-      <div id="draftOut" style="margin-top:12px"></div>
-    </section>
+      <!-- 2. Parse result -->
+      <section class="card" id="s2">
+        <div class="card-head"><span class="num">2</span><div>
+          <h2>Review what the AI understood <span class="tag-human">${HUMAN_ICON} Human decision</span></h2>
+          <p class="help">Check each constraint. Only the ones you keep selected and confirm are sent to the solver.</p>
+        </div></div>
+        <div id="parseOut"></div>
+        <div class="actions" id="confirmRow">
+          <button class="btn primary" id="btnConfirm">Confirm selected constraints</button>
+          <button class="btn" id="btnCancel2">Cancel</button>
+        </div>
+      </section>
 
-    <!-- 4. Approve / publish -->
-    <section id="s4" class="hidden">
-      <h2><span class="n">4</span>Human approval and publishing</h2>
-      <div class="row" style="margin-top:0">
-        <input type="text" id="approver" placeholder="Approver name">
-        <button class="primary" id="btnApprove">Approve</button>
-        <button class="danger" id="btnPublish">Publish</button>
-      </div>
-      <div id="publishOut"></div>
-    </section>
-  </div>
+      <!-- 3. Draft -->
+      <section class="card" id="s3">
+        <div class="card-head"><span class="num">3</span><div>
+          <h2>Build and check the draft roster</h2>
+          <p class="help">An optimization solver (OR-Tools CP-SAT) builds a four-week draft. An independent checker then re-verifies every hard rule.</p>
+        </div></div>
+        <div class="actions" style="margin-top:0" id="draftActions">
+          <span class="tip" id="tipDraft"><button class="btn primary" id="btnDraft">Build draft roster</button></span>
+          <span id="draftBusy" class="busy hidden"><span class="spinner"></span><span id="draftBusyText">Solving… this usually takes 10–15 seconds</span></span>
+          <span class="why" id="whyDraft"></span>
+        </div>
+        <div id="draftOut"></div>
+      </section>
 
-  <aside class="col side">
-    <section>
-      <h2>Audit log (last 8)</h2>
-      <ul class="audit" id="audit"></ul>
-      <div class="row">
-        <button id="btnCancel">Cancel round</button>
-        <button id="btnReset">Start over</button>
-      </div>
-    </section>
-  </aside>
-</main>
+      <!-- 4. Approve / publish -->
+      <section class="card" id="s4">
+        <div class="card-head"><span class="num">4</span><div>
+          <h2>Approve and publish <span class="tag-human">${HUMAN_ICON} Human decision</span></h2>
+          <p class="help">A named supervisor must approve a draft that passed the checker. Only then can the roster be published.</p>
+        </div></div>
+        <div class="approve-grid">
+          <div class="field"><label class="lbl" for="approver">Approver name</label>
+            <input type="text" id="approver" placeholder="e.g. Chief Rowe"></div>
+          <span class="tip" id="tipApprove"><button class="btn primary" id="btnApprove">Approve draft</button></span>
+          <span class="divider" aria-hidden="true"></span>
+          <span class="tip" id="tipPublish"><button class="btn" id="btnPublish">Publish roster</button></span>
+        </div>
+        <div class="why" id="whyApprove" style="margin-top:8px"></div>
+        <div id="publishOut"></div>
+      </section>
+    </div>
+
+    <aside class="col side">
+      <section class="card side-card">
+        <details class="audit-panel" id="auditPanel">
+          <summary>Audit log <span class="count" id="auditCount">0</span></summary>
+          <ul class="audit" id="audit"></ul>
+        </details>
+      </section>
+      <section class="card side-card">
+        <h3>Built-in safeguards</h3>
+        <ul class="guard">
+          <li>The AI can only propose four kinds of constraint; anything else is rejected.</li>
+          <li>A supervisor confirms every constraint before it is used.</li>
+          <li>The checker re-verifies staffing, certifications, leave, hours and rest.</li>
+          <li>Publishing is refused without a named human approval.</li>
+          <li>Every action, including refused ones, is written to the audit log.</li>
+        </ul>
+      </section>
+    </aside>
+  </main>
+</div>
 
 <script>
+const HUMAN_SVG = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>';
+document.querySelectorAll(".tag-human").forEach((t) => { t.innerHTML = t.innerHTML.replace("${HUMAN_ICON}", HUMAN_SVG); });
+
 const STATE_LABEL = {
-  DRAFT_INPUT: "Input", PARSED: "Parsed", CONFIRMED: "Confirmed", SCHEDULE_DRAFTED: "Draft built",
+  DRAFT_INPUT: "Draft input", PARSED: "Parsed", CONFIRMED: "Confirmed", SCHEDULE_DRAFTED: "Schedule drafted",
   APPROVED: "Approved", PUBLISHED: "Published", CANCELLED: "Cancelled",
 };
+const HUMAN_STEPS = new Set(["CONFIRMED", "APPROVED"]);
 const TYPE_LABEL = {
   employee_unavailable: "Unavailable", shift_preference: "Shift preference",
-  pin_assignment: "Assignment", max_night_shifts: "Weekly night-shift cap",
+  pin_assignment: "Assignment", max_night_shifts: "Night-shift cap",
 };
 const SHIFT = { day: "Day", night: "Night" };
-const KIND = { prefer: "Prefer", avoid: "Avoid" };
+const KIND = { prefer: "Prefers", avoid: "Avoids" };
 const WEIGHT = { 1: "mild", 2: "moderate", 3: "strong" };
-const STATUS_LABEL = { needs_clarification: "Needs clarification", rejected: "Rejected" };
-const ACTION_LABEL = { parse: "Parse", confirm: "Confirm", draft: "Build draft", approve: "Approve",
-                       publish: "Publish", cancel: "Cancel", reset: "Start over", load_demo: "Load demo" };
+const STATUS_LABEL = { parsed: "Parsed", needs_clarification: "Needs clarification", rejected: "Rejected" };
+const STATUS_BADGE = { parsed: "b-good", needs_clarification: "b-wait", rejected: "b-bad" };
+const ACTION_TEXT = {
+  parse: "Request parsed", confirm: "Constraints confirmed", draft: "Draft roster built", approve: "Draft approved",
+  publish: "Roster published", cancel: "Round cancelled", reset: "New round started", load_demo: "Demo scenario loaded",
+};
+const ACTION_REFUSED = {
+  parse: "Parse refused", confirm: "Confirm refused", draft: "Draft refused", approve: "Approval refused",
+  publish: "Publish refused", cancel: "Cancel refused", reset: "Start over refused", load_demo: "Load demo refused",
+};
+const UNIT_NAME = { "A-ENGINE": "Engine", "B-AMBULANCE": "Ambulance", "C-AMBULANCE": "Ambulance" };
 
 let S = null;           // last /api/state
 let lastParse = null;   // last parse result (for reason text)
-let publishMsg = null;  // {kind: "stop"|"ok", text}
+let publishMsg = null;  // {kind: "stop"|"warn", text}
 let week = 0;
 let origin = null;      // {employee_id, preset_id, name} set when a request is clicked
 let people = null;      // last /api/employees
 let lastOrigin = null;  // origin + preset_match of the last parse
+let draftTimer = null;
 const STATUS_CLASS = {
   preset_ready: "b-preset", live_slot: "b-slot", none: "b-none", pending_confirm: "b-wait",
   not_selected: "b-none", confirmed: "b-good", drafted: "b-good", draft_failed: "b-bad",
@@ -253,7 +466,7 @@ async function api(path, body) {
     { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
   let res;
   try { res = await fetch(path, opts); }
-  catch (e) { showError("Cannot reach the backend. Check that run_demo.sh is still running."); throw e; }
+  catch (e) { showError("Cannot reach the backend. Check that the demo server is still running."); throw e; }
   let data = {};
   try { data = await res.json(); } catch (_) {}
   return { status: res.status, data };
@@ -262,73 +475,106 @@ async function api(path, body) {
 function showError(msg) {
   const bar = $("errorBar");
   if (!msg) { bar.classList.add("hidden"); return; }
-  bar.textContent = msg; bar.classList.remove("hidden");
+  bar.innerHTML = `<div>${esc(msg)}</div>`; bar.classList.remove("hidden");
 }
+
+/* Disabled buttons explain why on hover (the title sits on a wrapper, since disabled buttons get no hover). */
+function setTip(id, text) { const el = $(id); el.title = text || ""; }
 
 function renderSteps() {
-  const order = S.steps, cur = S.state, idx = order.indexOf(cur);
-  const parts = order.map((s, i) => {
-    let cls = "step";
-    if (cur === "CANCELLED") cls += "";
-    else if (i < idx) cls += " done";
-    else if (i === idx) cls += " current";
-    return `<span class="${cls}">${STATE_LABEL[s]}</span>`;
+  const order = S.steps, cur = S.state, cancelled = cur === "CANCELLED";
+  const idx = cur === "PUBLISHED" ? order.length : order.indexOf(cur);  // finished: all steps complete
+  const items = order.map((s, i) => {
+    let cls = "stp";
+    if (!cancelled && i < idx) cls += " done";
+    else if (!cancelled && i === idx) cls += " current";
+    if (HUMAN_STEPS.has(s)) cls += " is-human";
+    const done = !cancelled && i < idx;
+    const human = HUMAN_STEPS.has(s) ? `<span class="human">${HUMAN_SVG}Human decision</span>` : "";
+    const bar = i < order.length - 1 ? '<span class="bar"></span>' : "";
+    return `<li class="${cls}" ${i === idx && !cancelled ? 'aria-current="step"' : ""}><div class="stp-main">
+      <span class="dot">${done ? "✓" : i + 1}</span>
+      <span class="stp-text"><span class="stp-label">${STATE_LABEL[s]}</span>${human}</span></div>${bar}</li>`;
   });
-  let html = parts.join('<span class="arrow">›</span>');
-  if (cur === "CANCELLED") html += '<span class="arrow">·</span><span class="step cancelled">Cancelled</span>';
-  html += `<span class="header-actions"><span class="sub" style="color:var(--muted);font-size:12.5px">
-           Current state: <b>${esc(cur)}</b> · round ${S.round}</span></span>`;
-  $("steps").innerHTML = html;
+  if (cancelled) items.push('<li class="stp" style="flex:none;margin-left:16px"><span class="cancel-pill">✕ Cancelled</span></li>');
+  $("steps").className = "stepper" + (cancelled ? " cancelled" : "");
+  $("steps").innerHTML = items.join("");
+  $("roundInfo").textContent = `Round ${S.round}`;
 }
 
-function constraintCard(c, i, checked, editable) {
-  const rows = [["Employee", c.employee_ref]];
-  if (c.date) rows.push(["Date", c.date]);
-  if (c.start_date) rows.push(["Dates", c.start_date === c.end_date ? c.start_date : `${c.start_date} to ${c.end_date}`]);
-  if ("shift_type" in c) rows.push(["Shift", c.shift_type ? SHIFT[c.shift_type] : "All shifts"]);
-  if (c.unit_id) rows.push(["Unit", c.unit_id]);
-  if (c.kind) rows.push(["Preference", `${KIND[c.kind]} (strength: ${WEIGHT[c.weight]})`]);
-  if (c.max_per_week !== undefined) rows.push(["Cap", `At most ${c.max_per_week} night shifts per week`]);
-  const box = editable ? `<input type="checkbox" data-i="${i}" ${checked ? "checked" : ""}>` : "";
-  return `<label class="card">${box}<div><div class="type">${TYPE_LABEL[c.type]}</div>
-    <dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl></div></label>`;
+function constraintRow(c, i, checked, editable) {
+  let when = "—";
+  if (c.date) when = c.date;
+  else if (c.start_date) when = c.start_date === c.end_date ? c.start_date : `${c.start_date} → ${c.end_date}`;
+  else if (c.max_per_week !== undefined) when = "Every week";
+  const shift = "shift_type" in c ? (c.shift_type ? SHIFT[c.shift_type] : "All shifts") : "Night";
+  const details = [];
+  if (c.unit_id) details.push(`Unit ${esc(c.unit_id)}`);
+  if (c.kind) details.push(`${KIND[c.kind]} this shift (${WEIGHT[c.weight]} preference)`);
+  if (c.max_per_week !== undefined) details.push(`At most ${c.max_per_week} night shift${c.max_per_week === 1 ? "" : "s"} per week`);
+  if (c.type === "employee_unavailable") details.push("Must not be scheduled");
+  const box = editable ? `<input type="checkbox" data-i="${i}" ${checked ? "checked" : ""} aria-label="Use this constraint">`
+                       : '<span style="color:var(--ok);font-weight:700">✓</span>';
+  return `<tr><td class="chk">${box}</td><td><span class="type-chip">${TYPE_LABEL[c.type]}</span></td>
+    <td><b>${esc(c.employee_ref)}</b></td><td style="white-space:nowrap">${esc(when)}</td><td>${esc(shift)}</td>
+    <td>${details.join(" · ")}</td></tr>`;
 }
+
+function waiting(text) { return `<div class="waiting-note">${text}</div>`; }
 
 function renderParse() {
-  const show = S.parse !== null && S.state !== "CANCELLED" || (S.state === "CANCELLED" && S.parse);
-  $("s2").classList.toggle("hidden", !S.parse);
-  if (!S.parse) return;
+  const card = $("s2");
+  card.classList.toggle("waiting", !S.parse);
+  if (!S.parse) {
+    $("parseOut").innerHTML = waiting("Nothing to review yet. Parse a request in step 1.");
+    $("confirmRow").classList.add("hidden");
+    return;
+  }
   const p = S.parse, editable = S.state === "PARSED";
-  const rules = p.rules_applied && p.rules_applied.length
-    ? `<div class="rules">Adjusted by the rules layer: ${p.rules_applied.map(esc).join(", ")}</div>` : "";
   const o = S.origin || {};
   const srcBadge = o.source === "preset" ? '<span class="badge b-preset">Preset</span>' : '<span class="badge b-live">Typed live</span>';
   const match = lastOrigin && lastOrigin.source === "preset" && lastOrigin.preset_match !== null
-    ? (lastOrigin.preset_match ? ' <span class="badge b-good">Matches the pre-verified result ✓</span>' : ' <span class="badge b-wait">Differs from the pre-verified result</span>') : "";
+    ? (lastOrigin.preset_match ? '<span class="badge b-good">✓ Matches the pre-verified result</span>' : '<span class="badge b-wait">Differs from the pre-verified result</span>') : "";
   const whoName = o.employee_id && people ? (people.employees.find((e) => e.id === o.employee_id) || {}).name : null;
-  let html = `<div class="examples" style="margin:0 0 8px">${srcBadge}${match} ${whoName ? `Requested by: ${esc(whoName)} · ` : ""}Input: "${esc(S.text)}"</div>`;
+  let html = `<div class="result-head"><span class="badge outcome ${STATUS_BADGE[p.status] || "b-none"}">${STATUS_LABEL[p.status] || esc(p.status)}</span>
+    ${srcBadge}${match}${whoName ? `<span class="muted" style="font-size:13.5px">Requested by ${esc(whoName)}</span>` : ""}</div>
+    <p class="quote">“${esc(S.text)}”</p>`;
   if (p.status === "parsed") {
     const list = S.state === "PARSED" ? S.constraints : S.confirmed;
-    const checkedAll = S.state === "PARSED";
-    html += `<div class="cards">${list.map((c, i) => constraintCard(c, i, checkedAll, editable)).join("")}</div>`;
-    if (S.state !== "PARSED") html += `<div class="notice ok" style="margin-top:10px">Confirmed ${S.confirmed.length} constraint(s) (out of ${S.constraints.length} parsed).</div>`;
+    html += `<div class="ctable"><table><thead><tr><th></th><th>Type</th><th>Employee</th><th>When</th><th>Shift</th><th>Details</th></tr></thead>
+      <tbody>${list.map((c, i) => constraintRow(c, i, S.state === "PARSED", editable)).join("")}</tbody></table></div>`;
+    if (S.state !== "PARSED")
+      html += `<div class="reason ok" style="margin-top:12px">Confirmed ${S.confirmed.length} of ${S.constraints.length} parsed constraint${S.constraints.length === 1 ? "" : "s"}. Only these go to the solver.</div>`;
   } else {
     const reason = (lastParse && lastParse.reason_text) || p.reason_code;
     const cls = p.status === "rejected" ? "bad" : "warn";
-    html += `<div class="notice ${cls}"><b>${STATUS_LABEL[p.status] || p.status} (${esc(p.reason_code)})</b>
-             ${esc(reason)}<br>${p.status === "needs_clarification" ? "Please add the missing details and enter the request again." : "This request produces no constraints and cannot bypass the approval workflow."}</div>`;
+    const next = p.status === "needs_clarification"
+      ? "Please add the missing details and enter the request again."
+      : "This request produces no constraints and cannot bypass the approval workflow.";
+    html += `<div class="reason ${cls}"><b>${esc(reason)}</b>${next}</div>`;
   }
-  $("parseOut").innerHTML = html + rules;
+  if (p.rules_applied && p.rules_applied.length)
+    html += `<div class="rules">Adjusted by the deterministic rules layer: ${p.rules_applied.map(esc).join(", ")}</div>`;
+  const raw = { status: p.status, reason_code: p.reason_code, constraints: p.status === "parsed" ? S.constraints : [], rules_applied: p.rules_applied || [] };
+  html += `<details class="raw"><summary>Show raw JSON</summary><pre>${esc(JSON.stringify(raw, null, 2))}</pre></details>`;
+  $("parseOut").innerHTML = html;
   $("confirmRow").classList.toggle("hidden", !editable);
 }
 
 function renderDraft() {
-  const visible = ["CONFIRMED", "SCHEDULE_DRAFTED", "APPROVED", "PUBLISHED"].includes(S.state) ||
-                  (S.state === "CANCELLED" && S.draft);
-  $("s3").classList.toggle("hidden", !visible);
-  $("btnDraft").disabled = !["CONFIRMED", "SCHEDULE_DRAFTED"].includes(S.state);
+  const can = ["CONFIRMED", "SCHEDULE_DRAFTED"].includes(S.state);
+  const reached = ["CONFIRMED", "SCHEDULE_DRAFTED", "APPROVED", "PUBLISHED"].includes(S.state) || (S.state === "CANCELLED" && S.draft);
+  $("s3").classList.toggle("waiting", !reached);
+  $("btnDraft").disabled = !can;
   $("btnDraft").textContent = S.state === "SCHEDULE_DRAFTED" ? "Rebuild draft roster" : "Build draft roster";
-  if (!S.draft) { if (!$("draftOut").dataset.keep) $("draftOut").innerHTML = ""; return; }
+  const why = can ? "" : ["APPROVED", "PUBLISHED"].includes(S.state) ? "The draft has already been approved."
+            : S.state === "CANCELLED" ? "This round was cancelled. Start over to build a new draft."
+            : "Available after a supervisor confirms the parsed constraints (step 2).";
+  setTip("tipDraft", why); $("whyDraft").textContent = $("draftBusy").classList.contains("hidden") ? why : "";
+  if (!S.draft) {
+    if (!$("draftOut").dataset.keep) $("draftOut").innerHTML = "";
+    return;
+  }
   $("draftOut").dataset.keep = "";
   const d = S.draft;
   const requested = new Set(S.confirmed.map((c) => c.employee_ref.toLowerCase()));
@@ -337,72 +583,109 @@ function renderDraft() {
   const cell = {};
   for (const r of d.rows) (cell[`${r.date}|${r.shift_type}|${r.unit_id}`] ||= []).push(r);
   const lines = [];
+  let lastStation = null;
   for (const u of d.units) for (const sh of ["day", "night"]) {
     const runs = u.shift_types.includes(sh);
-    let tds = dates.map((dt) => {
-      if (!runs) return `<td class="off">—</td>`;
-      const people = (cell[`${dt}|${sh}|${u.id}`] || []).map((r) => {
+    const station = u.id.split("-")[0];
+    const startCls = lastStation !== null && station !== lastStation ? "station-start" : "";
+    lastStation = station;
+    const tds = dates.map((dt) => {
+      if (!runs) return '<td class="off" title="This unit does not run this shift">—</td>';
+      const names = (cell[`${dt}|${sh}|${u.id}`] || []).map((r) => {
         const req = requested.has(r.name.toLowerCase()) || requested.has(r.employee_id.toLowerCase());
-        return `<span class="p ${req ? "req" : ""}">${esc(r.name)}${r.cross_station ? ' <span class="x" title="Cross-station assignment">⇄</span>' : ""}</span>`;
+        const cross = r.cross_station ? ' <span class="x" title="Cross-station assignment">⇄</span>' : "";
+        return `<span class="person ${req ? "req" : ""}" title="${esc(r.name)} (${esc(r.employee_id)})">${esc(r.name)}${cross}</span>`;
       }).join("");
-      return `<td>${people}</td>`;
+      return `<td>${names}</td>`;
     }).join("");
-    lines.push(`<tr><th>${u.id}<br><span style="font-weight:400;color:var(--muted)">${SHIFT[sh]}</span></th>${tds}</tr>`);
+    lines.push(`<tr class="${startCls}"><th class="unit"><span class="u">Station ${esc(station)}</span>
+      <span class="s">${esc(UNIT_NAME[u.id] || u.id)} · ${SHIFT[sh]}</span></th>${tds}</tr>`);
   }
   const wd = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const head = dates.map((dt) => { const x = new Date(dt + "T00:00:00");
-    return `<th>${dt.slice(5)}<br><span style="font-weight:400;color:var(--muted)">${wd[(x.getDay() + 6) % 7]}</span></th>`; }).join("");
-  const tabs = weeks.map((_, i) => `<button data-w="${i}" class="${i === week ? "on" : ""}">Week ${i + 1}</button>`).join("");
+    return `<th>${dt.slice(5)}<span class="wd">${wd[(x.getDay() + 6) % 7]}</span></th>`; }).join("");
+  const tabs = weeks.map((w, i) => `<button data-w="${i}" class="${i === week ? "on" : ""}">Week ${i + 1}</button>`).join("");
   const all = [...d.violations, ...d.request_violations];
+  const stats = `<div class="stats">
+    <div class="stat ${d.ok ? "good" : "bad"}"><div class="k">Checker</div><div class="v">${d.ok ? "✓ Passed" : "✗ Failed"}</div></div>
+    <div class="stat"><div class="k">Shift assignments</div><div class="v">${d.rows.length}</div></div>
+    <div class="stat"><div class="k">Coverage</div><div class="v">${(d.coverage * 100).toFixed(1)}%</div></div>
+    <div class="stat ${all.length ? "bad" : ""}"><div class="k">Violations</div><div class="v">${all.length}</div></div>
+    <div class="stat"><div class="k">Cross-station</div><div class="v">${d.cross_station}</div></div></div>`;
   const checker = d.ok
-    ? `<div class="notice ok checker"><b>✓ Checker passed</b>Hard rules (staffing, certifications, leave, hours, rest): 0 violations; confirmed constraints: 0 violations.
-       Coverage ${(d.coverage * 100).toFixed(1)}%. Cross-station assignments: ${d.cross_station} (in the full workflow these need a cross-station approver).</div>`
-    : `<div class="notice bad checker"><b>✗ Checker failed: ${all.length} violation(s). This draft cannot be approved.</b>
-       <ul>${all.slice(0, 12).map((v) => `<li>${esc(v.code)}: ${esc(v.detail)}${v.employee_id ? ` (${esc(v.employee_id)})` : ""}</li>`).join("")}</ul></div>`;
-  $("draftOut").innerHTML = `${checker}
-    <div class="row"><span class="examples">Yellow = employees in this round's confirmed constraints; ⇄ = cross-station assignment. Solver: ${esc(d.solver_status)}</span></div>
-    <div class="weeks">${tabs}</div>
-    <div class="table-wrap"><table><thead><tr><th>Unit / shift</th>${head}</tr></thead><tbody>${lines.join("")}</tbody></table></div>`;
+    ? `<div class="reason ok"><b>The independent checker found no problems.</b>Staffing, certifications, leave, weekly hours and rest: 0 violations. Confirmed constraints: 0 violations.${d.cross_station ? ` ${d.cross_station} cross-station assignment${d.cross_station === 1 ? "" : "s"} (⇄) would need a cross-station approver in the full workflow.` : ""}</div>`
+    : `<div class="reason bad"><b>The checker found ${all.length} violation${all.length === 1 ? "" : "s"}. This draft cannot be approved.</b>
+       <ul class="vlist">${all.slice(0, 12).map((v) => `<li>${esc(v.code)}: ${esc(v.detail)}${v.employee_id ? ` (${esc(v.employee_id)})` : ""}</li>`).join("")}</ul></div>`;
+  $("draftOut").innerHTML = `<div style="margin-top:16px">${stats}${checker}</div>
+    <div class="toolbar"><div class="seg" role="tablist">${tabs}</div>
+      <div class="legend"><span><span class="sw"></span>In this round's request</span><span>⇄ Cross-station</span><span>Solver: ${esc(d.solver_status)}</span></div></div>
+    <div class="roster-wrap"><table class="roster"><thead><tr><th class="unit">Unit / shift</th>${head}</tr></thead><tbody>${lines.join("")}</tbody></table></div>`;
   $("draftOut").querySelectorAll("[data-w]").forEach((b) => b.onclick = () => { week = +b.dataset.w; renderDraft(); });
 }
 
 function renderPublish() {
-  const visible = ["SCHEDULE_DRAFTED", "APPROVED", "PUBLISHED"].includes(S.state) ||
-                  (S.state === "CANCELLED" && S.draft) || publishMsg;
-  $("s4").classList.toggle("hidden", !visible);
-  $("btnApprove").disabled = S.state !== "SCHEDULE_DRAFTED";
-  $("approver").disabled = S.state !== "SCHEDULE_DRAFTED";
+  const reached = ["SCHEDULE_DRAFTED", "APPROVED", "PUBLISHED"].includes(S.state) || (S.state === "CANCELLED" && S.draft) || publishMsg;
+  $("s4").classList.toggle("waiting", !reached);
+  const canApprove = S.state === "SCHEDULE_DRAFTED";
+  $("btnApprove").disabled = !canApprove;
+  $("approver").disabled = !canApprove;
+  const approveWhy = canApprove ? "" : ["APPROVED", "PUBLISHED"].includes(S.state) ? "Already approved."
+                   : "Available once a draft roster has been built and checked (step 3).";
+  setTip("tipApprove", approveWhy);
+  // Publish stays clickable so the demo can show the server refusing it (HTTP 403) before approval.
+  const approved = S.state === "APPROVED";
+  const pub = $("btnPublish");
+  const published = S.state === "PUBLISHED";
+  pub.className = "btn" + (approved ? " primary" : published ? "" : " locked");
+  pub.innerHTML = published ? "✓ Published" : approved ? "Publish roster" : "🔒 Publish roster";
+  pub.disabled = published;
+  setTip("tipPublish", approved ? "" : S.state === "PUBLISHED" ? "Already published."
+         : "Locked: publishing requires a human approval first. The server will refuse it.");
+  $("whyApprove").textContent = S.state === "PUBLISHED" ? "" : approved
+    ? "Approved by a human. The roster can now be published."
+    : "Publish is locked until a supervisor approves the draft.";
   let html = "";
   if (S.approver && ["APPROVED", "PUBLISHED"].includes(S.state))
-    html += `<div class="notice info" style="margin-top:12px">Approved by <b style="display:inline">${esc(S.approver)}</b> (human approval).</div>`;
+    html += `<div class="reason info" style="margin-top:16px">Approved by <b style="display:inline">${esc(S.approver)}</b> (human approval).</div>`;
   if (S.state === "PUBLISHED")
-    html += `<div class="published">✓ Roster published<small>Passed the checker and approved by ${esc(S.approver)}.</small></div>`;
+    html += `<div class="published"><b>✓ Roster published</b>It passed the checker and was approved by ${esc(S.approver)}.</div>`;
   else if (publishMsg && publishMsg.kind === "stop")
-    html += `<div class="stop">⛔ Blocked: human approval required<small>${esc(publishMsg.text)}</small></div>`;
+    html += `<div class="stop" role="alert"><b>⛔ Human approval required before publishing</b><small>The server refused to publish (HTTP 403).
+      The draft is at “${esc(STATE_LABEL[S.state] || S.state)}” and has not been approved by a supervisor yet.</small></div>`;
   else if (publishMsg && publishMsg.kind === "warn")
-    html += `<div class="notice bad" style="margin-top:12px">${esc(publishMsg.text)}</div>`;
+    html += `<div class="reason bad" style="margin-top:16px">${esc(publishMsg.text)}</div>`;
   $("publishOut").innerHTML = html;
 }
 
+function auditLine(e) {
+  const good = e.result === "ok";
+  const label = good ? ACTION_TEXT[e.action] || e.action : `${ACTION_REFUSED[e.action] || e.action} (${e.result})`;
+  const moved = e.from_state !== e.to_state ? `${STATE_LABEL[e.from_state] || e.from_state} → ${STATE_LABEL[e.to_state] || e.to_state}` : `No change (${STATE_LABEL[e.to_state] || e.to_state})`;
+  const src = e.request_source ? ` · ${e.request_source === "preset" ? "Preset" : "Typed live"}${(e.request_employees || []).length ? " (" + e.request_employees.map(esc).join(", ") + ")" : ""}` : "";
+  const plain = e.action === "publish" && e.result === "403" ? "Human approval required before publishing." : e.detail;
+  const detail = plain && !good ? `<span class="sub">${esc(plain)}</span>` : "";
+  return `<li><span class="t">${esc(e.ts.slice(11, 19))}</span><span class="line ${good ? "" : "refused"}"><b>${esc(label)}</b>
+    <span class="sub">${esc(moved)} · ${esc(e.actor)}${src}</span>${detail}</span></li>`;
+}
+
 async function renderAudit() {
-  const { data } = await api("/api/audit?limit=8");
-  const items = (data.entries || []).slice().reverse().map((e) => {
-    const good = e.result === "ok";
-    return `<li><span class="t">${esc(e.ts.slice(11))}</span> · ${esc(ACTION_LABEL[e.action] || e.action)}
-      <span class="r ${good ? "good" : "bad"}">${good ? "OK" : "Refused " + esc(e.result)}</span><br>
-      ${esc(e.from_state)} → ${esc(e.to_state)} · ${esc(e.actor)}
-      ${e.request_source ? `<br><span class="t">${e.request_source === "preset" ? "Preset" : "Typed live"}${(e.request_employees || []).length ? " · " + e.request_employees.map(esc).join(", ") : ""}</span>` : ""}
-      ${e.detail && !good ? `<br><span class="t">${esc(e.detail)}</span>` : ""}</li>`;
-  });
-  $("audit").innerHTML = items.join("") || '<li class="t">No entries yet</li>';
+  const { data } = await api("/api/audit?limit=12");
+  const entries = (data.entries || []).slice().reverse();
+  $("auditCount").textContent = entries.length;
+  $("audit").innerHTML = entries.map(auditLine).join("") || '<li><span></span><span class="muted">No entries yet</span></li>';
 }
 
 function render() {
   renderSteps(); renderParse(); renderDraft(); renderPublish();
-  $("btnParse").disabled = !["DRAFT_INPUT", "PARSED"].includes(S.state);
-  $("text").disabled = !["DRAFT_INPUT", "PARSED"].includes(S.state);
+  const canParse = ["DRAFT_INPUT", "PARSED"].includes(S.state);
+  $("btnParse").disabled = !canParse;
+  $("text").disabled = !canParse;
+  setTip("tipParse", canParse ? "" : "A request is already confirmed in this round. Cancel or start over to enter a new one.");
+  $("s1").classList.toggle("waiting", !canParse);
   $("btnCancel").disabled = S.state === "CANCELLED";
   $("btnReset").disabled = !["CANCELLED", "PUBLISHED"].includes(S.state);
+  setTip("tipCancel", S.state === "CANCELLED" ? "This round is already cancelled." : "");
+  setTip("tipReset", $("btnReset").disabled ? "Available after the round is published or cancelled." : "");
 }
 
 function showTab(name) {
@@ -415,7 +698,7 @@ function showTab(name) {
 function renderOriginTag() {
   if (!origin) { $("originTag").innerHTML = ""; return; }
   const kind = origin.preset_id ? '<span class="badge b-preset">Preset</span>' : '<span class="badge b-live">Typed live</span>';
-  $("originTag").innerHTML = `Source: ${esc(origin.name)} ${kind} (editing the sentence makes it a live request)`;
+  $("originTag").innerHTML = `From ${esc(origin.name)} ${kind}<span style="font-size:12.5px">Editing the sentence makes it a live request.</span>`;
 }
 
 function fillRequest(employeeId, sentence, presetId) {
@@ -428,29 +711,31 @@ function fillRequest(employeeId, sentence, presetId) {
 async function loadPeople() {
   const { data } = await api("/api/employees");
   people = data;
-  $("peopleMeta").textContent = `${data.count} employees (synthetic data) · roster period ${data.period.start} to ${data.period.end}` +
-    (data.loaded ? " · demo scenario loaded" : " · demo scenario not loaded");
+  $("peopleMeta").innerHTML = `${data.count} employees · roster period ${esc(data.period.start)} to ${esc(data.period.end)} · ` +
+    (data.loaded ? '<span class="badge b-good">Demo scenario loaded</span>' : '<span class="badge b-none">Demo scenario not loaded</span>');
   $("staff").innerHTML = data.employees.map((e) => {
-    const src = e.source_label ? `<span class="badge src ${e.source === "preset" ? "b-preset" : "b-live"}">${esc(e.source_label)}</span>` : "";
-    const summary = e.summary ? `<div style="margin-top:2px">${esc(e.summary)}</div>` : "";
+    const src = e.source_label ? ` <span class="badge ${e.source === "preset" ? "b-preset" : "b-live"}">${esc(e.source_label)}</span>` : "";
+    const summary = e.summary ? `<div class="summary">${esc(e.summary)}</div>` : "";
     const canFill = e.sentence && ["DRAFT_INPUT", "PARSED"].includes(S ? S.state : "DRAFT_INPUT");
-    const btn = e.sentence ? `<button data-fill="${esc(e.id)}" ${canFill ? "" : "disabled"}>Fill in</button>` : "";
-    const cls = e.kind === "live_slot" ? "slot" : e.kind === "preset" ? "hasreq" : "";
-    return `<tr class="${cls}"><td><b>${esc(e.name)}</b></td><td>${esc(e.id)}</td><td>Station ${esc(e.home_station)}</td>
-      <td>${e.cert_labels.map(esc).join(", ")}</td>
-      <td><span class="badge ${STATUS_CLASS[e.status] || ""}">${esc(e.status_label)}</span>${src}${summary}</td><td>${btn}</td></tr>`;
+    const btn = e.sentence ? `<span class="tip" title="${canFill ? "" : "Finish or cancel the current round first."}"><button class="btn sm" data-fill="${esc(e.id)}" ${canFill ? "" : "disabled"}>Fill in</button></span>` : "";
+    const cls = e.kind === "live_slot" ? "slot" : "";
+    return `<tr class="${cls}"><td><div class="name">${esc(e.name)}</div><div class="eid">${esc(e.id)}</div></td>
+      <td><span class="badge station">Station ${esc(e.home_station)}</span></td>
+      <td><div class="certs">${e.cert_labels.map((c) => `<span class="badge cert">${esc(c)}</span>`).join("")}</div></td>
+      <td><span class="badge ${STATUS_CLASS[e.status] || ""}">${esc(e.status_label)}</span>${src}${summary}</td><td class="act">${btn}</td></tr>`;
   }).join("");
   $("staff").querySelectorAll("[data-fill]").forEach((b) => b.onclick = () => {
     const e = data.employees.find((x) => x.id === b.dataset.fill);
     fillRequest(e.id, e.sentence, e.preset_id);
   });
-  $("notesWrap").innerHTML = data.live.length ? `<details class="notes"><summary>Presenter notes: the two live-demo employees (click to open)</summary>
+  $("notesWrap").innerHTML = data.live.length ? `<details class="notes"><summary>Presenter notes: the two live-demo employees</summary>
     ${data.live.map((l, i) => `<div class="note-item"><b>${i + 1}. ${esc(l.name)} (${esc(l.employee_id)})</b> — ${esc(l.purpose)}<br>
       Suggested: <code class="linkish" data-live="${esc(l.employee_id)}" data-s="${esc(l.sentence)}">${esc(l.sentence)}</code><br>
       Backup: <code class="linkish" data-live="${esc(l.employee_id)}" data-s="${esc(l.backup)}">${esc(l.backup)}</code><br>
-      <span class="examples">Expected: ${esc(l.expected)}</span></div>`).join("")}</details>` : "";
+      <span class="muted" style="font-size:13px">Expected: ${esc(l.expected)}</span></div>`).join("")}</details>` : "";
   $("notesWrap").querySelectorAll("[data-live]").forEach((c) => c.onclick = () => fillRequest(c.dataset.live, c.dataset.s, null));
   $("btnLoadDemo").disabled = !(S && ["DRAFT_INPUT", "CANCELLED", "PUBLISHED"].includes(S.state));
+  $("btnLoadDemo").title = $("btnLoadDemo").disabled ? "Finish or cancel the current round first." : "";
 }
 
 async function showParserMode() {
@@ -499,15 +784,22 @@ $("btnConfirm").onclick = async () => {
 };
 
 $("btnDraft").onclick = async () => {
-  $("draftBusy").classList.remove("hidden"); $("btnDraft").disabled = true;
+  $("draftBusy").classList.remove("hidden"); $("btnDraft").disabled = true; $("whyDraft").textContent = "";
+  const started = Date.now();
+  draftTimer = setInterval(() => {
+    $("draftBusyText").textContent = `Solving… ${Math.round((Date.now() - started) / 1000)} s (usually 10–15 s)`;
+  }, 500);
   try {
     const r = await api("/api/draft", { actor: "Supervisor (demo)" });
     if (r.status === 200 && r.data.message) {
       $("draftOut").dataset.keep = "1";
-      $("draftOut").innerHTML = `<div class="notice bad"><b>No feasible roster (${esc(r.data.solver_status)})</b>${esc(r.data.message)}</div>`;
+      $("draftOut").innerHTML = `<div class="reason bad" style="margin-top:16px"><b>No feasible roster (${esc(r.data.solver_status)})</b>${esc(r.data.message)}</div>`;
     }
     week = 0; after(r);
-  } finally { $("draftBusy").classList.add("hidden"); render(); }
+  } finally {
+    clearInterval(draftTimer); $("draftBusyText").textContent = "Solving… this usually takes 10–15 seconds";
+    $("draftBusy").classList.add("hidden"); render();
+  }
 };
 
 $("btnApprove").onclick = async () => {
@@ -522,6 +814,8 @@ $("btnPublish").onclick = async () => {
   else if (r.status !== 200) publishMsg = { kind: "warn", text: r.data.error };
   else publishMsg = null;
   after(r);
+  const msg = document.querySelector("#publishOut .stop, #publishOut .published");
+  if (msg) msg.scrollIntoView({ block: "nearest", behavior: "smooth" });
 };
 
 const cancel = async () => { publishMsg = null; after(await api("/api/cancel", { actor: "Supervisor (demo)" })); };
