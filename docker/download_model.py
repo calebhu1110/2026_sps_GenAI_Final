@@ -43,7 +43,7 @@ def main() -> int:
     if not url or "<" in url:
         print(
             "[model-download] ERROR: MODEL_GGUF_URL is not set (or is still the .env.example placeholder).\n"
-            "  Live mode needs the fine-tuned GGUF (Llama-3.2-3B-Instruct.Q4_K_M.gguf, ~1.9 GB).\n"
+            "  Live mode needs the fine-tuned GGUF (Llama-3.2-3B-Instruct.Q4_K_M.gguf, ~2.0 GB).\n"
             "  Set it in .env (see .env.example), e.g. MODEL_GGUF_URL=https://huggingface.co/<user>/<repo>/resolve/main/Llama-3.2-3B-Instruct.Q4_K_M.gguf\n"
             "  Or run without a model: PARSER_MODE=precomputed docker compose up api",
             file=sys.stderr,
